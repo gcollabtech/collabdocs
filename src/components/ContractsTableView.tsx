@@ -1,0 +1,362 @@
+'use client';
+
+import React, { useState, useMemo } from 'react';
+import { Contract, ContractType, ContractStatus } from '@/types/contract';
+import { CONTRACT_TYPE_LABELS } from '@/lib/mockData';
+import { ContractAnomalyBadge } from './ContractAnomalyBadge';
+import { useTheme } from '@/contexts/ThemeContext';
+import { 
+  Search, 
+  Trash2, 
+  Clock, 
+  ArrowUpDown,
+  Users,
+  FileText
+} from 'lucide-react';
+
+interface ContractsTableViewProps {
+  contracts: Contract[];
+  onSelectContract: (contract: Contract) => void;
+  onDeleteContract: (contractId: string) => void;
+  initialFilter?: string;
+  initialType?: string;
+}
+
+export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
+  contracts,
+  onSelectContract,
+  onDeleteContract,
+  initialFilter = 'all',
+  initialType = 'all'
+}) => {
+  const { isDark } = useTheme();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedType, setSelectedType] = useState<string>(initialType);
+  const [selectedStatus, setSelectedStatus] = useState<string>(initialFilter);
+  const [sortBy, setSortBy] = useState<'validade' | 'valor' | 'titulo'>('validade');
+
+  React.useEffect(() => {
+    setSelectedStatus(initialFilter);
+    setSelectedType(initialType);
+  }, [initialFilter, initialType]);
+
+  const filteredContracts = useMemo(() => {
+    return contracts.filter((c) => {
+      const search = searchTerm.toLowerCase();
+      const matchSearch =
+        !searchTerm ||
+        c.titulo.toLowerCase().includes(search) ||
+        (c.numeroContrato && c.numeroContrato.toLowerCase().includes(search)) ||
+        c.partes.some(p => p.nome.toLowerCase().includes(search) || p.documento.includes(search));
+
+      let matchType = true;
+      if (selectedType === 'trabalho') {
+        matchType = c.tipo === 'trabalho_clt' || c.tipo === 'trabalho_pj';
+      } else if (selectedType === 'aluguel') {
+        matchType = c.tipo === 'aluguel_comercial' || c.tipo === 'aluguel_residencial';
+      } else if (selectedType !== 'all') {
+        matchType = c.tipo === selectedType;
+      }
+
+      let matchStatus = true;
+      if (selectedStatus === 'urgentes') {
+        matchStatus = c.status === 'vencido' || c.status === 'proximo_vencimento' || (c.anomalias && c.anomalias.length > 0);
+      } else if (selectedStatus === 'anomalias') {
+        matchStatus = c.anomalias && c.anomalias.length > 0;
+      } else if (selectedStatus !== 'all') {
+        matchStatus = c.status === selectedStatus;
+      }
+
+      return matchSearch && matchType && matchStatus;
+    }).sort((a, b) => {
+      if (sortBy === 'validade') {
+        const aDays = a.diasParaVencer ?? 9999;
+        const bDays = b.diasParaVencer ?? 9999;
+        return aDays - bDays;
+      } else if (sortBy === 'valor') {
+        const aVal = a.valores.valorMensal || 0;
+        const bVal = b.valores.valorMensal || 0;
+        return bVal - aVal;
+      } else {
+        return a.titulo.localeCompare(b.titulo);
+      }
+    });
+  }, [contracts, searchTerm, selectedType, selectedStatus, sortBy]);
+
+  const formatCurrency = (val?: number) => {
+    if (!val) return 'Sob consulta';
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
+  };
+
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr || dateStr.toLowerCase() === 'indeterminado') return 'Indeterminado';
+    const parts = dateStr.split('-');
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    return dateStr;
+  };
+
+  return (
+    <div className={`rounded-3xl border shadow-xl overflow-hidden transition-colors ${
+      isDark ? 'bg-[#12141D] border-white/[0.08]' : 'bg-white border-slate-200'
+    }`}>
+      {/* Table Controls */}
+      <div className={`p-6 border-b space-y-4 ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className={`text-lg font-black tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              Carteira Geral de Contratos
+            </h2>
+            <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              Total de {contracts.length} documentos cadastrados ({filteredContracts.length} exibidos após filtros).
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label className={`text-xs font-semibold flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#FE5301]" />
+              <span>Ordenar:</span>
+            </label>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as any)}
+              className={`text-xs border rounded-xl px-3 py-2 font-medium focus:outline-none focus:border-[#FE5301] transition ${
+                isDark 
+                  ? 'bg-[#191B26] border-white/[0.08] text-white' 
+                  : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="validade">Vencimento mais próximo</option>
+              <option value="valor">Maior valor mensal</option>
+              <option value="titulo">Ordem alfabética</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Search & Filter Inputs */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              type="text"
+              placeholder="Buscar por título, empresa, CPF ou CNPJ..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className={`w-full pl-10 pr-3.5 py-2.5 text-xs border rounded-xl focus:outline-none focus:border-[#FE5301] transition ${
+                isDark 
+                  ? 'bg-[#191B26] border-white/[0.08] text-white placeholder-slate-500' 
+                  : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400'
+              }`}
+            />
+          </div>
+
+          <div>
+            <select
+              value={selectedType}
+              onChange={(e) => setSelectedType(e.target.value)}
+              className={`w-full py-2.5 px-3.5 text-xs border rounded-xl focus:outline-none focus:border-[#FE5301] transition ${
+                isDark 
+                  ? 'bg-[#191B26] border-white/[0.08] text-white' 
+                  : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="all">Todos os Modelos de Contrato</option>
+              {Object.entries(CONTRACT_TYPE_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className={`w-full py-2.5 px-3.5 text-xs border rounded-xl focus:outline-none focus:border-[#FE5301] transition ${
+                isDark 
+                  ? 'bg-[#191B26] border-white/[0.08] text-white' 
+                  : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="all">Todos os Status</option>
+              <option value="urgentes">⚡ Alertas Urgentes (Vencendo ou Anomalias)</option>
+              <option value="proximo_vencimento">⏰ Próximos do Vencimento (&le; 30 dias)</option>
+              <option value="anomalias">⚠️ Fora de Padrão (Anomalias Jurídicas)</option>
+              <option value="vigente">✅ Vigentes</option>
+              <option value="vencido">🚫 Vencidos</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Table Content */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className={`border-b text-[11px] font-extrabold uppercase tracking-wider ${
+              isDark 
+                ? 'bg-[#08090C] border-white/[0.06] text-slate-400' 
+                : 'bg-slate-50 border-slate-200 text-slate-500'
+            }`}>
+              <th className="py-3.5 px-4">Contrato &amp; Modelo</th>
+              <th className="py-3.5 px-4">Partes Envolvidas</th>
+              <th className="py-3.5 px-4">Vigência &amp; Validade</th>
+              <th className="py-3.5 px-4">Valores &amp; Reajuste</th>
+              <th className="py-3.5 px-4">Assinantes / Testemunhas</th>
+              <th className="py-3.5 px-4">Conformidade</th>
+              <th className="py-3.5 px-4 text-right">Ação</th>
+            </tr>
+          </thead>
+          <tbody className={`divide-y text-xs ${
+            isDark 
+              ? 'divide-white/[0.04] text-slate-300' 
+              : 'divide-slate-100 text-slate-600'
+          }`}>
+            {filteredContracts.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="text-center py-14 text-slate-500">
+                  <FileText className="w-8 h-8 mx-auto mb-2 opacity-50 text-[#FE5301]" />
+                  <p className={`font-semibold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Nenhum contrato encontrado com os filtros selecionados.</p>
+                </td>
+              </tr>
+            ) : (
+              filteredContracts.map((contract) => {
+                const testemunhas = contract.assinantesETestemunhas.filter(s => s.tipo === 'testemunha');
+                const assinantesLegais = contract.assinantesETestemunhas.filter(s => s.tipo === 'assinante_legal');
+
+                return (
+                  <tr 
+                    key={contract.id}
+                    className={`transition group ${
+                      isDark ? 'hover:bg-[#181B26]' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    {/* Contrato & Modelo */}
+                    <td className="py-4 px-4 max-w-[240px]">
+                      <div className={`font-bold transition truncate ${
+                        isDark ? 'text-white group-hover:text-[#FE5301]' : 'text-slate-900 group-hover:text-[#FE5301]'
+                      }`} title={contract.titulo}>
+                        {contract.titulo}
+                      </div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                          isDark ? 'bg-white/[0.06] text-slate-300' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {CONTRACT_TYPE_LABELS[contract.tipo] || contract.tipo}
+                        </span>
+                        {contract.numeroContrato && (
+                          <span className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {contract.numeroContrato}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Partes */}
+                    <td className="py-4 px-4 max-w-[210px]">
+                      <div className="space-y-1">
+                        {contract.partes.slice(0, 2).map((p, idx) => (
+                          <div key={p.id || idx} className="truncate" title={`${p.nome} (${p.documento})`}>
+                            <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{p.nome}</span>
+                            {p.documento && (
+                              <span className={`text-[10px] block font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                {p.documento}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </td>
+
+                    {/* Vigência & Validade */}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <div className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        Até {formatDate(contract.validade)}
+                      </div>
+                      <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Início: {formatDate(contract.dataContrato)}
+                      </div>
+                      {contract.diasParaVencer !== undefined && (
+                        <div className="mt-1.5">
+                          {contract.diasParaVencer < 0 ? (
+                            <span className="text-[10px] font-extrabold text-[#FF6369] bg-[#E5484D]/15 px-2 py-0.5 rounded border border-[#E5484D]/30">
+                              Expirado há {Math.abs(contract.diasParaVencer)}d
+                            </span>
+                          ) : contract.diasParaVencer <= 30 ? (
+                            <span className="text-[10px] font-extrabold text-[#FE5301] bg-[#FE5301]/15 px-2 py-0.5 rounded border border-[#FE5301]/30 flex items-center gap-1 w-fit">
+                              <Clock className="w-3 h-3 text-[#FE5301]" /> Vence em {contract.diasParaVencer}d
+                            </span>
+                          ) : (
+                            <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                              {contract.diasParaVencer} dias restantes
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Valores & Reajuste */}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <div className={`font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        {formatCurrency(contract.valores.valorMensal)}
+                        <span className={`text-[10px] font-normal ${isDark ? 'text-slate-400' : 'text-slate-500'}`}> /mês</span>
+                      </div>
+                      <div className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                        Reajuste: <strong className="text-[#FE5301]">{contract.valores.indiceReajuste || 'Sem índice'}</strong>
+                      </div>
+                    </td>
+
+                    {/* Assinantes & Testemunhas */}
+                    <td className="py-4 px-4 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <Users className={`w-3.5 h-3.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                        <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                          {assinantesLegais.length} Legal / {testemunhas.length} Test.
+                        </span>
+                      </div>
+                      {testemunhas.length < 2 && ['aluguel_residencial', 'aluguel_comercial', 'prestacao_servicos'].includes(contract.tipo) && (
+                        <span className="text-[10px] text-[#FF6369] font-bold block mt-1">
+                          ⚠️ Falta 2ª testemunha
+                        </span>
+                      )}
+                    </td>
+
+                    {/* Conformidade */}
+                    <td className="py-4 px-4">
+                      <div className="space-y-1">
+                        <div>
+                          <ContractAnomalyBadge anomalias={contract.anomalias} compact />
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Ações */}
+                    <td className="py-4 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => onSelectContract(contract)}
+                          className="px-3.5 py-1.5 text-xs font-black text-white bg-[#FE5301] hover:bg-[#FF6A1A] rounded-xl transition shadow-md shadow-[#FE5301]/20"
+                        >
+                          Ficha
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (confirm(`Deseja remover o contrato "${contract.titulo}"?`)) {
+                              onDeleteContract(contract.id);
+                            }
+                          }}
+                          title="Excluir contrato"
+                          className="p-1.5 text-slate-400 hover:text-[#FF6369] hover:bg-[#E5484D]/10 rounded-lg transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};

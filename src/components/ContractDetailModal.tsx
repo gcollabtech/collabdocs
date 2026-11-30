@@ -1,0 +1,413 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Contract } from '@/types/contract';
+import { CONTRACT_TYPE_LABELS } from '@/lib/mockData';
+import { ContractAnomalyBadge } from './ContractAnomalyBadge';
+import { useTheme } from '@/contexts/ThemeContext';
+import { 
+  X, 
+  Calendar, 
+  DollarSign, 
+  Users, 
+  Clock, 
+  AlertTriangle, 
+  ShieldCheck, 
+  CheckCircle2, 
+  FileCode
+} from 'lucide-react';
+
+interface ContractDetailModalProps {
+  contract: Contract | null;
+  onClose: () => void;
+  onUpdateContract?: (updated: Contract) => void;
+}
+
+export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
+  contract,
+  onClose
+}) => {
+  const { isDark } = useTheme();
+  const [activeTab, setActiveTab] = useState<'geral' | 'partes' | 'valores' | 'signatarios' | 'anomalias' | 'texto'>('geral');
+
+  if (!contract) return null;
+
+  const formatCurrency = (val?: number) => {
+    if (!val) return 'Não especificado';
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val);
+  };
+
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr || dateStr.toLowerCase() === 'indeterminado') return 'Indeterminado';
+    const parts = dateStr.split('-');
+    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    return dateStr;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+      <div className={`w-full max-w-4xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[92vh] transition-colors ${
+        isDark ? 'bg-[#12141C] text-slate-100 border-white/[0.1]' : 'bg-white text-slate-800 border-slate-200'
+      }`}>
+        {/* Header */}
+        <div className={`p-6 border-b flex items-start justify-between ${
+          isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
+        }`}>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#FE5301]/20 text-[#FE5301] border border-[#FE5301]/30">
+                {CONTRACT_TYPE_LABELS[contract.tipo] || contract.tipo}
+              </span>
+              {contract.numeroContrato && (
+                <span className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  {contract.numeroContrato}
+                </span>
+              )}
+            </div>
+            <h2 className={`text-xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              {contract.titulo}
+            </h2>
+          </div>
+
+          <button
+            onClick={onClose}
+            className={`p-2 rounded-xl transition ${
+              isDark ? 'text-slate-400 hover:text-white hover:bg-white/[0.05]' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className={`flex border-b px-6 gap-6 text-xs font-bold overflow-x-auto ${
+          isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
+        }`}>
+          <button
+            onClick={() => setActiveTab('geral')}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'geral' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            Vigência &amp; Prazos
+          </button>
+          <button
+            onClick={() => setActiveTab('partes')}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'partes' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            Partes ({contract.partes.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('valores')}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'valores' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <DollarSign className="w-4 h-4" />
+            Valores &amp; Reajuste
+          </button>
+          <button
+            onClick={() => setActiveTab('signatarios')}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'signatarios' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            Assinantes &amp; Testemunhas ({contract.assinantesETestemunhas.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('anomalias')}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+              activeTab === 'anomalias' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <AlertTriangle className="w-4 h-4 text-[#FE5301]" />
+            Auditoria ({contract.anomalias?.length || 0})
+          </button>
+          {contract.textoOriginal && (
+            <button
+              onClick={() => setActiveTab('texto')}
+              className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
+                activeTab === 'texto' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+            >
+              <FileCode className="w-4 h-4" />
+              Texto Extraído
+            </button>
+          )}
+        </div>
+
+        {/* Tab Body */}
+        <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+          {/* 1. Geral & Prazos */}
+          {activeTab === 'geral' && (
+            <div className="space-y-5">
+              {contract.resumo && (
+                <div className="p-4 bg-[#181B26] rounded-2xl border border-white/[0.06] text-slate-300 leading-relaxed">
+                  <strong className="text-white block mb-1 font-bold">Objeto do Instrumento:</strong>
+                  {contract.resumo}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
+                  <h4 className="font-bold text-white flex items-center gap-2 border-b border-white/[0.06] pb-2.5">
+                    <Calendar className="w-4 h-4 text-[#FF7A33]" />
+                    <span>Datas e Vigência</span>
+                  </h4>
+                  <div className="space-y-2.5">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Data de Celebração:</span>
+                      <strong className="text-white">{formatDate(contract.dataContrato)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Início da Vigência:</span>
+                      <strong className="text-white">{formatDate(contract.prazos.dataInicio)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Validade / Término:</span>
+                      <strong className="text-[#FF7A33]">{formatDate(contract.validade)}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Tipo de Vigência:</span>
+                      <span className="font-bold text-white">
+                        {contract.prazos.prazoDeterminado ? 'Prazo Determinado' : 'Prazo Indeterminado'}
+                      </span>
+                    </div>
+                    {contract.prazos.duracaoMeses && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Duração Contratual:</span>
+                        <span className="font-bold text-white">{contract.prazos.duracaoMeses} meses</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
+                  <h4 className="font-bold text-white flex items-center gap-2 border-b border-white/[0.06] pb-2.5">
+                    <Clock className="w-4 h-4 text-[#FF7A33]" />
+                    <span>Prazos &amp; Renovação</span>
+                  </h4>
+                  <div className="space-y-2.5">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Renovação Automática:</span>
+                      <strong className={contract.prazos.renovacaoAutomatica ? 'text-[#FF7A33]' : 'text-white'}>
+                        {contract.prazos.renovacaoAutomatica ? 'Sim (Automática)' : 'Não'}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Aviso Prévio Mínimo:</span>
+                      <strong className="text-white">{contract.prazos.diasAvisoPrevio || 30} dias</strong>
+                    </div>
+                    {contract.prazos.prazoLimiteRenovacao && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Data Limite p/ Não-Renovação:</span>
+                        <strong className="text-[#FF6369]">{formatDate(contract.prazos.prazoLimiteRenovacao)}</strong>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-2 border-t border-white/[0.06]">
+                      <span className="text-slate-400">Vencimento:</span>
+                      {contract.diasParaVencer !== undefined ? (
+                        contract.diasParaVencer < 0 ? (
+                          <span className="font-bold text-[#FF6369]">Expirado há {Math.abs(contract.diasParaVencer)} dias</span>
+                        ) : (
+                          <span className="font-bold text-[#FF7A33]">Resta(m) {contract.diasParaVencer} dias</span>
+                        )
+                      ) : (
+                        <span className="text-slate-300 font-bold">Vigente</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 2. Partes */}
+          {activeTab === 'partes' && (
+            <div className="space-y-4">
+              <h4 className="font-bold text-white">Qualificação das Partes Contratantes</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {contract.partes.map((parte, idx) => (
+                  <div key={parte.id || idx} className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-2.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#FE5301]/20 text-[#FF7A33] border border-[#FE5301]/30 inline-block">
+                      {parte.tipoPapel}
+                    </span>
+                    <div className="font-black text-white text-sm">{parte.nome}</div>
+                    <div className="text-slate-300">
+                      <strong className="text-slate-400">Documento (CNPJ/CPF):</strong>{' '}
+                      <span className="font-mono text-white">{parte.documento || 'Não informado'}</span>
+                    </div>
+                    {parte.email && (
+                      <div className="text-slate-300">
+                        <strong className="text-slate-400">E-mail:</strong> {parte.email}
+                      </div>
+                    )}
+                    {parte.representanteLegal && (
+                      <div className="text-slate-300">
+                        <strong className="text-slate-400">Representante Legal:</strong> {parte.representanteLegal}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 3. Valores & Reajuste */}
+          {activeTab === 'valores' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26]">
+                  <span className="text-slate-400 block text-[11px] font-semibold uppercase">Valor Mensal</span>
+                  <div className="text-xl font-black text-[#FF7A33] mt-1">
+                    {formatCurrency(contract.valores.valorMensal)}
+                  </div>
+                </div>
+                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26]">
+                  <span className="text-slate-400 block text-[11px] font-semibold uppercase">Valor Global Estimado</span>
+                  <div className="text-xl font-black text-white mt-1">
+                    {formatCurrency(contract.valores.valorTotal)}
+                  </div>
+                </div>
+                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26]">
+                  <span className="text-slate-400 block text-[11px] font-semibold uppercase">Índice de Reajuste</span>
+                  <div className="text-xl font-black text-[#FF7A33] mt-1">
+                    {contract.valores.indiceReajuste || 'Sem reajuste'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
+                <h4 className="font-bold text-white border-b border-white/[0.06] pb-2">Condições Financeiras &amp; Garantias</h4>
+                <div className="grid grid-cols-2 gap-3 text-slate-300">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Forma de Liquidação:</span>
+                    <span className="font-bold text-white">{contract.valores.formaPagamento || 'Boleto / Transferência'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Dia de Vencimento:</span>
+                    <span className="font-bold text-white">Dia {contract.valores.diaVencimento || '10'} de cada mês</span>
+                  </div>
+                  {contract.valores.multaRescisoriaPercentual && (
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Multa Rescisória:</span>
+                      <span className="font-bold text-white">{contract.valores.multaRescisoriaPercentual}% sobre o saldo</span>
+                    </div>
+                  )}
+                  {contract.valores.garantiaTipo && (
+                    <div>
+                      <span className="text-slate-400 block text-[11px]">Garantia:</span>
+                      <span className="font-bold text-white capitalize">{contract.valores.garantiaTipo.replace(/_/g, ' ')}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 4. Assinantes Legais e Testemunhas */}
+          {activeTab === 'signatarios' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="font-bold text-white">Signatários Legais e Testemunhas Instrumentárias</h4>
+                <span className="text-[11px] text-[#FF7A33]">
+                  Art. 784, III do CPC exige 2 testemunhas para título executivo.
+                </span>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-white/[0.08]">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0B0D13] border-b border-white/[0.06] text-slate-400 font-bold uppercase text-[11px]">
+                    <tr>
+                      <th className="py-3 px-4">Nome Completo</th>
+                      <th className="py-3 px-4">Documento (CPF)</th>
+                      <th className="py-3 px-4">Qualificação</th>
+                      <th className="py-3 px-4">Classificação</th>
+                      <th className="py-3 px-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.04]">
+                    {contract.assinantesETestemunhas.map((signer, idx) => (
+                      <tr key={signer.id || idx} className="hover:bg-white/[0.02]">
+                        <td className="py-3 px-4 font-bold text-white">{signer.nome}</td>
+                        <td className="py-3 px-4 font-mono text-slate-300">{signer.documento}</td>
+                        <td className="py-3 px-4 text-slate-400">{signer.papel}</td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold ${
+                            signer.tipo === 'testemunha'
+                              ? 'bg-[#FE5301]/20 text-[#FF7A33] border border-[#FE5301]/30'
+                              : 'bg-white/[0.08] text-white'
+                          }`}>
+                            {signer.tipo === 'testemunha' ? 'Testemunha' : 'Legal'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="inline-flex items-center gap-1.5 text-[#4CC38A] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Assinado
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* 5. Alertas & Anomalias */}
+          {activeTab === 'anomalias' && (
+            <div className="space-y-4">
+              <div>
+                <h4 className="font-bold text-white flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-[#FE5301]" />
+                  <span>Auditoria de Conformidade e Riscos Jurídicos</span>
+                </h4>
+                <p className="text-slate-400 text-[11px] mt-0.5">
+                  Pontos detectados pelo motor que demandam ação corretiva ou aditamento.
+                </p>
+              </div>
+
+              {contract.anomalias && contract.anomalias.length > 0 ? (
+                <ContractAnomalyBadge anomalias={contract.anomalias} />
+              ) : (
+                <div className="text-center py-10 bg-[#30A46C]/10 border border-[#30A46C]/25 rounded-2xl">
+                  <CheckCircle2 className="w-10 h-10 text-[#30A46C] mx-auto mb-2" />
+                  <p className="font-bold text-white">Instrumento em Plena Conformidade!</p>
+                  <p className="text-[#9DE8C2] text-xs mt-1">Nenhuma anomalia, inconsistência de datas ou falta de testemunhas detectada.</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 6. Texto Bruto */}
+          {activeTab === 'texto' && contract.textoOriginal && (
+            <div className="space-y-2">
+              <span className="text-[11px] text-slate-400 font-semibold">Conteúdo textual extraído:</span>
+              <pre className="p-5 bg-[#0A0C12] text-slate-300 rounded-2xl text-[11px] font-mono whitespace-pre-wrap overflow-x-auto max-h-[350px] border border-white/[0.08]">
+                {contract.textoOriginal}
+              </pre>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="p-5 border-t border-white/[0.08] bg-[#0E1017] flex items-center justify-between">
+          <div className="text-[11px] text-slate-400">
+            Registrado em {formatDate(contract.dataUpload)}
+          </div>
+          <button
+            onClick={onClose}
+            className="px-5 py-2.5 bg-white/[0.08] hover:bg-white/[0.15] text-white text-xs font-bold rounded-xl transition"
+          >
+            Fechar Ficha
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

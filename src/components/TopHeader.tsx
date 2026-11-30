@@ -1,0 +1,188 @@
+'use client';
+
+import React from 'react';
+import { User } from '@/types/auth';
+import { useTheme } from '@/contexts/ThemeContext';
+import { Bell, PlusCircle, Calendar, LogOut, Database, Sun, Moon } from 'lucide-react';
+import { NavItemKey } from './Sidebar';
+
+interface TopHeaderProps {
+  currentNav: NavItemKey;
+  onOpenUpload: () => void;
+  onSelectNav: (nav: NavItemKey) => void;
+  urgentAlertsCount: number;
+  currentUser?: User | null;
+  onLogout?: () => void;
+}
+
+const NAV_TITLES: Record<NavItemKey, { title: string; subtitle: string }> = {
+  dashboard: { title: 'Dashboard Executivo', subtitle: 'Visão consolidada de vigência, riscos e métricas da carteira' },
+  all: { title: 'Todos os Contratos', subtitle: 'Catálogo completo de contratos ativos e arquivados' },
+  trabalho: { title: 'Trabalho (CLT & PJ)', subtitle: 'Contratos empregatícios e prestadores de pessoa jurídica' },
+  aluguel: { title: 'Locações & Imóveis', subtitle: 'Contratos de aluguel comercial e residencial' },
+  temporario: { title: 'Trabalho Temporário', subtitle: 'Contratos por prazo determinado e safras (Lei 6.019/74)' },
+  servicos: { title: 'Prestação de Serviços', subtitle: 'Fornecedores, TI, facilities e consultorias' },
+  vencendo: { title: 'Contratos a Vencer (≤ 30 dias)', subtitle: 'Prazos críticos demandando aviso prévio ou renegociação' },
+  anomalias: { title: 'Contratos Fora do Padrão', subtitle: 'Auditoria de irregularidades, ausência de testemunhas e datas' },
+  vencidos: { title: 'Contratos Vencidos', subtitle: 'Instrumentos expirados pendentes de rescisão ou aditivo' },
+  usuarios: { title: 'Gestão de Usuários & Acessos', subtitle: 'Controle de perfis, permissões corporativas e credenciais ativas' }
+};
+
+export const TopHeader: React.FC<TopHeaderProps> = ({
+  currentNav,
+  onOpenUpload,
+  onSelectNav,
+  urgentAlertsCount,
+  currentUser,
+  onLogout
+}) => {
+  const { isDark, toggleTheme } = useTheme();
+  const meta = NAV_TITLES[currentNav] || NAV_TITLES.dashboard;
+  const [todayFormatted, setTodayFormatted] = React.useState<string>('Novembro de 2026');
+
+  React.useEffect(() => {
+    try {
+      const formatted = new Intl.DateTimeFormat('pt-BR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(new Date());
+      setTodayFormatted(formatted);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  return (
+    <header className={`sticky top-0 z-10 backdrop-blur-xl border-b px-6 lg:px-8 py-4 flex items-center justify-between transition-colors ${
+      isDark 
+        ? 'bg-[#08090C]/85 border-white/[0.06]' 
+        : 'bg-white/85 border-slate-200 shadow-xs'
+    }`}>
+      {/* Left: Breadcrumbs & Section Title */}
+      <div>
+        <div className={`flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider ${
+          isDark ? 'text-slate-400' : 'text-slate-500'
+        }`}>
+          <span className="text-[#FE5301]">COLLABDOCS</span>
+          <span>/</span>
+          <span className={`font-extrabold ${isDark ? 'text-white' : 'text-slate-800'}`}>{meta.title}</span>
+        </div>
+        <h1 className={`text-xl font-black tracking-tight mt-0.5 ${
+          isDark ? 'text-white' : 'text-slate-900'
+        }`}>
+          {meta.title}
+        </h1>
+      </div>
+
+      {/* Right: Actions, Date & Alerts */}
+      <div className="flex items-center gap-2.5 sm:gap-3.5">
+        {/* Theme Toggle Button */}
+        <button
+          onClick={toggleTheme}
+          title={isDark ? "Alternar para Tema Claro" : "Alternar para Tema Escuro"}
+          className={`p-2.5 rounded-xl border transition flex items-center justify-center ${
+            isDark
+              ? 'bg-[#12141D] border-white/[0.08] hover:border-amber-400/50 text-slate-300 hover:text-amber-400'
+              : 'bg-slate-50 border-slate-200 hover:border-[#FE5301]/50 text-slate-700 hover:text-[#FE5301] shadow-xs'
+          }`}
+        >
+          {isDark ? (
+            <Sun className="w-4 h-4 text-amber-400" />
+          ) : (
+            <Moon className="w-4 h-4 text-slate-700" />
+          )}
+        </button>
+
+        {/* Database Status Pill */}
+        <div 
+          title="Banco de dados SQLite WAL ativo e sincronizado"
+          className={`hidden md:flex items-center gap-2 text-[11px] font-bold px-3 py-2 rounded-xl border transition-colors ${
+            isDark 
+              ? 'text-slate-300 bg-[#12141D] border-white/[0.06]' 
+              : 'text-slate-700 bg-slate-50 border-slate-200'
+          }`}
+        >
+          <Database className="w-3.5 h-3.5 text-[#FE5301]" />
+          <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>BD:</span>
+          <span className={`flex items-center gap-1.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            SQLite
+          </span>
+        </div>
+
+        {/* Date Display */}
+        <div className={`hidden sm:flex items-center gap-2 text-xs font-semibold px-3.5 py-2 rounded-xl border transition-colors ${
+          isDark 
+            ? 'text-slate-300 bg-[#12141D] border-white/[0.06]' 
+            : 'text-slate-700 bg-slate-50 border-slate-200'
+        }`}>
+          <Calendar className="w-3.5 h-3.5 text-[#FE5301]" />
+          <span className="capitalize">{todayFormatted}</span>
+        </div>
+
+        {/* Bell Alerts Button */}
+        <button
+          onClick={() => onSelectNav('vencendo')}
+          title="Ver alertas urgentes"
+          className={`relative p-2.5 rounded-xl border transition ${
+            isDark
+              ? 'bg-[#12141D] border-white/[0.08] hover:border-[#FE5301]/50 text-slate-300 hover:text-white'
+              : 'bg-slate-50 border-slate-200 hover:border-[#FE5301]/50 text-slate-700 hover:text-[#FE5301]'
+          }`}
+        >
+          <Bell className="w-4 h-4 text-[#FE5301]" />
+          {urgentAlertsCount > 0 && (
+            <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#E5484D] text-white text-[10px] font-black flex items-center justify-center animate-pulse">
+              {urgentAlertsCount}
+            </span>
+          )}
+        </button>
+
+        {/* Action Button (Collab Orange) */}
+        <button
+          onClick={onOpenUpload}
+          className="inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
+        >
+          <PlusCircle className="w-4 h-4 text-white" strokeWidth={2.5} />
+          <span>Importar</span>
+        </button>
+
+        {/* User Pill & Logout Button */}
+        {currentUser && (
+          <div className={`hidden md:flex items-center gap-2 pl-2 border-l ${
+            isDark ? 'border-white/[0.08]' : 'border-slate-200'
+          }`}>
+            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-colors ${
+              isDark 
+                ? 'bg-[#12141D] border-white/[0.06]' 
+                : 'bg-slate-50 border-slate-200'
+            }`}>
+              <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-[#FE5301] to-[#FF7A33] text-white text-[10px] font-black flex items-center justify-center">
+                {currentUser.avatarInitials}
+              </div>
+              <div className="text-left">
+                <span className={`text-xs font-bold block leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{currentUser.name}</span>
+                <span className="text-[9px] text-[#FE5301] font-semibold block leading-tight">{currentUser.role}</span>
+              </div>
+            </div>
+            {onLogout && (
+              <button
+                onClick={onLogout}
+                title="Sair do sistema"
+                className={`p-2 rounded-xl border transition ${
+                  isDark
+                    ? 'bg-[#12141D] border-white/[0.08] text-slate-400 hover:text-[#E5484D] hover:bg-[#E5484D]/10'
+                    : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-[#E5484D] hover:bg-rose-50'
+                }`}
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </header>
+  );
+};
