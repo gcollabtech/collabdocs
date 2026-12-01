@@ -423,6 +423,17 @@ export const CONTRACT_TYPE_LABELS: Record<string, string> = {
   nda: 'Acordo Confidencialidade (NDA)'
 };
 
+export const PARTY_ROLE_LABELS: Record<string, string> = {
+  contratante: 'Contratante',
+  contratada: 'Contratada',
+  locador: 'Locador',
+  locatario: 'Locatário',
+  fiador: 'Fiador',
+  empregador: 'Empregador',
+  empregado: 'Empregado',
+  prestador: 'Prestador'
+};
+
 export const CONTRACT_STATUS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
   vigente: { label: 'Vigente', color: 'text-emerald-700', bg: 'bg-emerald-50 border-emerald-200' },
   proximo_vencimento: { label: 'Próximo do Vencimento', color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200' },

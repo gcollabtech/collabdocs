@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { Contract } from '@/types/contract';
+import { Contract, ContractParty } from '@/types/contract';
 import { SAMPLE_CONTRACTS } from './SampleContracts';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
+import { PARTY_ROLE_LABELS } from '@/lib/mockData';
+import { detectContractAnomalies } from '@/lib/contractExtractor';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
   X, 
@@ -18,7 +20,9 @@ import {
   DollarSign, 
   Users, 
   ShieldCheck,
-  ArrowRight
+  ArrowRight,
+  Plus,
+  Trash2
 } from 'lucide-react';
 
 interface ContractUploadModalProps {
@@ -121,32 +125,76 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
   const handleConfirmSave = () => {
     if (!extractedResult) return;
 
+    const tipo = extractedResult.tipo || 'prestacao_servicos';
+    const valores = extractedResult.valores || { moeda: 'BRL' };
+    const prazos = extractedResult.prazos || {
+      dataContrato: new Date().toISOString().split('T')[0],
+      dataInicio: new Date().toISOString().split('T')[0],
+      prazoDeterminado: false,
+      renovacaoAutomatica: false
+    };
+    const partes = (extractedResult.partes || []).filter(p => p.nome.trim().length > 0 || p.documento.trim().length > 0);
+    const assinantesETestemunhas = extractedResult.assinantesETestemunhas || [];
+    const anomalias = detectContractAnomalies(tipo, prazos, valores, partes, assinantesETestemunhas);
+
     const fullContract: Contract = {
       id: `ct-${Date.now()}`,
       titulo: extractedResult.titulo || 'Contrato Importado',
       numeroContrato: extractedResult.numeroContrato || `CTR-${Math.floor(1000 + Math.random() * 9000)}`,
-      tipo: extractedResult.tipo || 'prestacao_servicos',
+      tipo,
       status: extractedResult.status || 'vigente',
       resumo: extractedResult.resumo || 'Contrato analisado e importado via OCR/IA.',
       dataContrato: extractedResult.dataContrato || new Date().toISOString().split('T')[0],
       validade: extractedResult.validade || 'Indeterminado',
-      valores: extractedResult.valores || { moeda: 'BRL' },
-      prazos: extractedResult.prazos || {
-        dataContrato: new Date().toISOString().split('T')[0],
-        dataInicio: new Date().toISOString().split('T')[0],
-        prazoDeterminado: false,
-        renovacaoAutomatica: false
-      },
-      partes: extractedResult.partes || [],
-      assinantesETestemunhas: extractedResult.assinantesETestemunhas || [],
-      anomalias: extractedResult.anomalias || [],
+      valores,
+      prazos,
+      partes,
+      assinantesETestemunhas,
+      anomalias,
       diasParaVencer: extractedResult.diasParaVencer,
       dataUpload: new Date().toISOString().split('T')[0],
-      nomeArquivoOriginal: file?.name || 'documento_importado.txt'
+      nomeArquivoOriginal: file?.name || 'documento_importado.txt',
+      tamanhoArquivo: file?.size,
+      textoOriginal: extractedResult.textoOriginal
     };
 
     onSaveContract(fullContract);
     onClose();
+  };
+
+  const handleUpdateParty = (idx: number, field: keyof ContractParty, value: string) => {
+    if (!extractedResult) return;
+    const updatedParties = [...(extractedResult.partes || [])];
+    if (!updatedParties[idx]) return;
+    updatedParties[idx] = { ...updatedParties[idx], [field]: value };
+    setExtractedResult({ ...extractedResult, partes: updatedParties });
+  };
+
+  const handleAddParty = () => {
+    if (!extractedResult) return;
+    const isRental = extractedResult.tipo === 'aluguel_residencial' || extractedResult.tipo === 'aluguel_comercial';
+    const currentParties = extractedResult.partes || [];
+    const defaultRole: ContractParty['tipoPapel'] = isRental
+      ? (currentParties.some(p => p.tipoPapel === 'locador') ? 'locatario' : 'locador')
+      : (currentParties.some(p => p.tipoPapel === 'contratante') ? 'contratada' : 'contratante');
+    setExtractedResult({
+      ...extractedResult,
+      partes: [
+        ...currentParties,
+        {
+          id: `party-${Date.now()}`,
+          nome: '',
+          documento: '',
+          tipoPapel: defaultRole
+        }
+      ]
+    });
+  };
+
+  const handleRemoveParty = (idx: number) => {
+    if (!extractedResult) return;
+    const updatedParties = (extractedResult.partes || []).filter((_, i) => i !== idx);
+    setExtractedResult({ ...extractedResult, partes: updatedParties });
   };
 
   return (
@@ -329,7 +377,7 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
                   </div>
                 </div>
 
-                {/* 2. Valores e Finanças */}
+                {/* 2. Valores e Finanças (Editáveis na Revisão) */}
                 <div className="p-4.5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-white border-b border-white/[0.06] pb-2.5">
                     <DollarSign className="w-4 h-4 text-[#FF7A33]" />
@@ -337,38 +385,136 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
                   </div>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Valor Mensal:</span>
-                      <strong className="text-[#FF7A33] font-black text-sm">
-                        {extractedResult.valores?.valorMensal 
-                          ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(extractedResult.valores.valorMensal)
-                          : 'Não especificado'}
-                      </strong>
+                      <label className="text-slate-400 block text-[11px] mb-1">Valor Mensal / Aluguel (R$):</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={extractedResult.valores?.valorMensal ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const parsed = raw === '' ? undefined : parseFloat(raw);
+                          const duracao = extractedResult.prazos?.duracaoMeses || 12;
+                          setExtractedResult({
+                            ...extractedResult,
+                            valores: {
+                              ...(extractedResult.valores || { moeda: 'BRL' }),
+                              valorMensal: parsed,
+                              valorTotal: parsed !== undefined ? Math.round(parsed * duracao * 100) / 100 : extractedResult.valores?.valorTotal
+                            }
+                          });
+                        }}
+                        placeholder="Ex: 3500.00"
+                        className="w-full px-2.5 py-1.5 bg-[#12141C] border border-white/[0.1] rounded-lg text-[#FF7A33] font-black text-xs focus:outline-none focus:border-[#FE5301]"
+                      />
                     </div>
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Índice de Reajuste:</span>
-                      <strong className="text-white">
-                        {extractedResult.valores?.indiceReajuste || 'Sem reajuste'}
-                      </strong>
+                      <label className="text-slate-400 block text-[11px] mb-1">Valor Total Estimado (R$):</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={extractedResult.valores?.valorTotal ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const parsed = raw === '' ? undefined : parseFloat(raw);
+                          setExtractedResult({
+                            ...extractedResult,
+                            valores: {
+                              ...(extractedResult.valores || { moeda: 'BRL' }),
+                              valorTotal: parsed
+                            }
+                          });
+                        }}
+                        placeholder="Ex: 42000.00"
+                        className="w-full px-2.5 py-1.5 bg-[#12141C] border border-white/[0.1] rounded-lg text-white font-bold text-xs focus:outline-none focus:border-[#FE5301]"
+                      />
                     </div>
-                    <div className="col-span-2">
-                      <span className="text-slate-400 block text-[11px]">Forma de Pagamento:</span>
-                      <span className="text-slate-300">{extractedResult.valores?.formaPagamento || 'Boleto / Transferência'}</span>
+                    <div>
+                      <label className="text-slate-400 block text-[11px] mb-1">Índice de Reajuste:</label>
+                      <select
+                        value={extractedResult.valores?.indiceReajuste || 'Sem reajuste'}
+                        onChange={(e) =>
+                          setExtractedResult({
+                            ...extractedResult,
+                            valores: {
+                              ...(extractedResult.valores || { moeda: 'BRL' }),
+                              indiceReajuste: e.target.value as any
+                            }
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 bg-[#12141C] border border-white/[0.1] rounded-lg text-white font-semibold text-xs focus:outline-none focus:border-[#FE5301]"
+                      >
+                        <option value="IPCA">IPCA</option>
+                        <option value="IGP-M">IGP-M</option>
+                        <option value="INPC">INPC</option>
+                        <option value="FIPE">FIPE</option>
+                        <option value="Sem reajuste">Sem reajuste</option>
+                        <option value="Outro">Outro</option>
+                      </select>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[11px] mb-1">Forma de Pagamento:</span>
+                      <span className="text-slate-300 block py-1.5 truncate">{extractedResult.valores?.formaPagamento || 'Boleto / Transferência'}</span>
                     </div>
                   </div>
                 </div>
 
-                {/* 3. Partes */}
+                {/* 3. Partes (Contratantes / Contratados / Locador / Locatário) */}
                 <div className="p-4.5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold text-white border-b border-white/[0.06] pb-2.5">
-                    <Users className="w-4 h-4 text-[#FF7A33]" />
-                    <span>Partes Qualificadas</span>
+                  <div className="flex items-center justify-between text-xs font-bold text-white border-b border-white/[0.06] pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <Users className="w-4 h-4 text-[#FF7A33]" />
+                      <span>Partes (Contratantes / Locador / Locatário)</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddParty}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#FF7A33] hover:text-white bg-[#FE5301]/15 hover:bg-[#FE5301] px-2 py-1 rounded-lg transition"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Adicionar
+                    </button>
                   </div>
-                  <div className="space-y-2 text-xs">
+                  <div className="space-y-2.5 text-xs max-h-56 overflow-y-auto pr-1">
                     {extractedResult.partes && extractedResult.partes.length > 0 ? (
                       extractedResult.partes.map((p, idx) => (
-                        <div key={idx} className="bg-[#12141C] p-2.5 rounded-xl border border-white/[0.05]">
-                          <div className="font-bold text-white">{p.nome}</div>
-                          <div className="text-[11px] text-slate-400 font-mono">Doc: {p.documento || 'Sem CPF/CNPJ'}</div>
+                        <div key={p.id || idx} className="bg-[#12141C] p-2.5 rounded-xl border border-white/[0.06] space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={p.tipoPapel}
+                              onChange={(e) => handleUpdateParty(idx, 'tipoPapel', e.target.value)}
+                              className="text-[10px] font-extrabold uppercase bg-[#FE5301]/15 text-[#FF7A33] border border-[#FE5301]/30 rounded-lg px-2 py-1 focus:outline-none"
+                            >
+                              {Object.entries(PARTY_ROLE_LABELS).map(([roleKey, roleLabel]) => (
+                                <option key={roleKey} value={roleKey} className="bg-[#12141C] text-white">
+                                  {roleLabel}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="text"
+                              value={p.nome}
+                              onChange={(e) => handleUpdateParty(idx, 'nome', e.target.value)}
+                              placeholder="Nome / Razão Social"
+                              className="flex-1 min-w-0 px-2 py-1 bg-[#181B26] border border-white/[0.08] rounded-lg text-white font-bold text-xs focus:outline-none focus:border-[#FE5301]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveParty(idx)}
+                              title="Remover parte"
+                              className="p-1 text-slate-400 hover:text-[#FF6369] transition shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            value={p.documento}
+                            onChange={(e) => handleUpdateParty(idx, 'documento', e.target.value)}
+                            placeholder="CPF ou CNPJ"
+                            className="w-full px-2 py-1 bg-[#181B26] border border-white/[0.06] rounded-lg text-[11px] text-slate-300 font-mono focus:outline-none focus:border-[#FE5301]"
+                          />
                         </div>
                       ))
                     ) : (

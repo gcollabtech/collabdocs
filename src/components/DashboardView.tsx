@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Contract, DashboardMetrics } from '@/types/contract';
-import { CONTRACT_TYPE_LABELS } from '@/lib/mockData';
+import { CONTRACT_TYPE_LABELS, PARTY_ROLE_LABELS } from '@/lib/mockData';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
@@ -286,7 +286,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         isDark ? 'text-slate-400' : 'text-slate-600'
                       }`}>
                         <span>
-                          <strong className={isDark ? 'text-slate-300' : 'text-slate-800'}>Partes:</strong> {contract.partes.map(p => p.nome).join(' • ')}
+                          <strong className={isDark ? 'text-slate-300' : 'text-slate-800'}>Partes:</strong>{' '}
+                          {contract.partes
+                            .map(p => `${PARTY_ROLE_LABELS[p.tipoPapel] || p.tipoPapel}: ${p.nome}`)
+                            .join(' • ')}
                         </span>
                         {contract.valores.valorMensal && (
                           <span>

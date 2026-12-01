@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { Contract } from '@/types/contract';
-import { CONTRACT_TYPE_LABELS } from '@/lib/mockData';
+import { CONTRACT_TYPE_LABELS, PARTY_ROLE_LABELS } from '@/lib/mockData';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
@@ -224,32 +224,68 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Resumo de Partes Envolvidas (Contratantes / Contratados / Locador / Locatário) */}
+              <div className={`p-5 rounded-2xl border space-y-3 ${
+                isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'
+              }`}>
+                <h4 className={`font-bold flex items-center gap-2 border-b pb-2.5 ${
+                  isDark ? 'text-white border-white/[0.06]' : 'text-slate-900 border-slate-200'
+                }`}>
+                  <Users className="w-4 h-4 text-[#FE5301]" />
+                  <span>Partes do Contrato (Contratantes / Contratados / Locador / Locatário)</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {contract.partes.map((parte, idx) => (
+                    <div
+                      key={parte.id || idx}
+                      className={`p-3.5 rounded-xl border space-y-1 ${
+                        isDark ? 'bg-[#12141C] border-white/[0.06]' : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#FE5301]/15 text-[#FE5301] border border-[#FE5301]/30 inline-block">
+                        {PARTY_ROLE_LABELS[parte.tipoPapel] || parte.tipoPapel}
+                      </span>
+                      <div className={`font-bold text-xs ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        {parte.nome}
+                      </div>
+                      {parte.documento && (
+                        <div className={`text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {parte.documento}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
           {/* 2. Partes */}
           {activeTab === 'partes' && (
             <div className="space-y-4">
-              <h4 className="font-bold text-white">Qualificação das Partes Contratantes</h4>
+              <h4 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Qualificação das Partes Contratantes</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {contract.partes.map((parte, idx) => (
-                  <div key={parte.id || idx} className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-2.5">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#FE5301]/20 text-[#FF7A33] border border-[#FE5301]/30 inline-block">
-                      {parte.tipoPapel}
+                  <div key={parte.id || idx} className={`p-5 rounded-2xl border space-y-2.5 ${
+                    isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'
+                  }`}>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#FE5301]/20 text-[#FE5301] border border-[#FE5301]/30 inline-block">
+                      {PARTY_ROLE_LABELS[parte.tipoPapel] || parte.tipoPapel}
                     </span>
-                    <div className="font-black text-white text-sm">{parte.nome}</div>
-                    <div className="text-slate-300">
-                      <strong className="text-slate-400">Documento (CNPJ/CPF):</strong>{' '}
-                      <span className="font-mono text-white">{parte.documento || 'Não informado'}</span>
+                    <div className={`font-black text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>{parte.nome}</div>
+                    <div className={isDark ? 'text-slate-300' : 'text-slate-600'}>
+                      <strong className={isDark ? 'text-slate-400' : 'text-slate-500'}>Documento (CNPJ/CPF):</strong>{' '}
+                      <span className={`font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>{parte.documento || 'Não informado'}</span>
                     </div>
                     {parte.email && (
-                      <div className="text-slate-300">
-                        <strong className="text-slate-400">E-mail:</strong> {parte.email}
+                      <div className={isDark ? 'text-slate-300' : 'text-slate-600'}>
+                        <strong className={isDark ? 'text-slate-400' : 'text-slate-500'}>E-mail:</strong> {parte.email}
                       </div>
                     )}
                     {parte.representanteLegal && (
-                      <div className="text-slate-300">
-                        <strong className="text-slate-400">Representante Legal:</strong> {parte.representanteLegal}
+                      <div className={isDark ? 'text-slate-300' : 'text-slate-600'}>
+                        <strong className={isDark ? 'text-slate-400' : 'text-slate-500'}>Representante Legal:</strong> {parte.representanteLegal}
                       </div>
                     )}
                   </div>

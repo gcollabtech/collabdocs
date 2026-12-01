@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { Contract, ContractType, ContractStatus } from '@/types/contract';
-import { CONTRACT_TYPE_LABELS } from '@/lib/mockData';
+import { CONTRACT_TYPE_LABELS, PARTY_ROLE_LABELS } from '@/lib/mockData';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
@@ -250,19 +250,34 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
                       </div>
                     </td>
 
-                    {/* Partes */}
-                    <td className="py-4 px-4 max-w-[210px]">
-                      <div className="space-y-1">
-                        {contract.partes.slice(0, 2).map((p, idx) => (
-                          <div key={p.id || idx} className="truncate" title={`${p.nome} (${p.documento})`}>
-                            <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{p.nome}</span>
-                            {p.documento && (
-                              <span className={`text-[10px] block font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                {p.documento}
-                              </span>
-                            )}
-                          </div>
-                        ))}
+                    {/* Partes (Contratantes / Contratados / Locador / Locatário) */}
+                    <td className="py-4 px-4 max-w-[260px]">
+                      <div className="space-y-1.5">
+                        {contract.partes && contract.partes.length > 0 ? (
+                          contract.partes.map((p, idx) => (
+                            <div key={p.id || idx} className="leading-tight" title={`${PARTY_ROLE_LABELS[p.tipoPapel] || p.tipoPapel}: ${p.nome}${p.documento ? ` (${p.documento})` : ''}`}>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded shrink-0 ${
+                                  isDark
+                                    ? 'bg-[#FE5301]/15 text-[#FF7A33] border border-[#FE5301]/25'
+                                    : 'bg-orange-50 text-[#FE5301] border border-orange-200'
+                                }`}>
+                                  {PARTY_ROLE_LABELS[p.tipoPapel] || p.tipoPapel}
+                                </span>
+                                <span className={`font-semibold truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                                  {p.nome}
+                                </span>
+                              </div>
+                              {p.documento && (
+                                <span className={`text-[10px] block font-mono mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                  {p.documento}
+                                </span>
+                              )}
+                            </div>
+                          ))
+                        ) : (
+                          <span className="text-[11px] text-slate-400 italic">Partes não informadas</span>
+                        )}
                       </div>
                     </td>
 
