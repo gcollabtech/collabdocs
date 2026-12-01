@@ -199,12 +199,12 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
       <div className={`w-full max-w-4xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[90vh] transition-colors ${
         isDark ? 'bg-[#12141C] text-slate-100 border-white/[0.1]' : 'bg-white text-slate-800 border-slate-200'
       }`}>
         {/* Header */}
-        <div className={`p-6 border-b flex items-center justify-between ${
+        <div className={`shrink-0 p-6 border-b flex items-center justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
         }`}>
           <div className="flex items-center gap-3">
@@ -231,7 +231,7 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="p-6 min-h-0 flex-1 overflow-y-auto space-y-6">
           {/* Method selector tabs */}
           {!extractedResult && (
             <div className="flex border-b border-white/[0.08] gap-6 text-xs font-bold">
@@ -691,7 +691,9 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-5 border-t border-white/[0.08] bg-[#0E1017] flex items-center justify-between">
+        <div className={`shrink-0 p-5 border-t flex items-center justify-between ${
+          isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-200 bg-slate-50'
+        }`}>
           <button
             onClick={onClose}
             className="px-4 py-2 text-xs font-bold text-slate-400 hover:text-white transition"

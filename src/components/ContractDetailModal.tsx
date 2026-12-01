@@ -44,16 +44,26 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
     return dateStr;
   };
 
+  const getTabClass = (tab: typeof activeTab) => {
+    const isActive = activeTab === tab;
+    if (isActive) {
+      return 'border-[#FE5301] text-[#FE5301]';
+    }
+    return isDark
+      ? 'border-transparent text-slate-400 hover:text-white'
+      : 'border-transparent text-slate-500 hover:text-slate-900';
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
       <div className={`w-full max-w-4xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[92vh] transition-colors ${
         isDark ? 'bg-[#12141C] text-slate-100 border-white/[0.1]' : 'bg-white text-slate-800 border-slate-200'
       }`}>
-        {/* Header */}
-        <div className={`p-6 border-b flex items-start justify-between ${
+        {/* Header (sempre fixo no topo do modal) */}
+        <div className={`shrink-0 p-6 border-b flex items-start justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
         }`}>
-          <div className="space-y-2">
+          <div className="space-y-2 min-w-0 pr-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#FE5301]/20 text-[#FE5301] border border-[#FE5301]/30">
                 {CONTRACT_TYPE_LABELS[contract.tipo] || contract.tipo}
@@ -64,14 +74,14 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                 </span>
               )}
             </div>
-            <h2 className={`text-xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <h2 className={`text-xl font-black truncate ${isDark ? 'text-white' : 'text-slate-900'}`} title={contract.titulo}>
               {contract.titulo}
             </h2>
           </div>
 
           <button
             onClick={onClose}
-            className={`p-2 rounded-xl transition ${
+            className={`shrink-0 p-2 rounded-xl transition ${
               isDark ? 'text-slate-400 hover:text-white hover:bg-white/[0.05]' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'
             }`}
           >
@@ -79,51 +89,41 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           </button>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className={`flex border-b px-6 gap-6 text-xs font-bold overflow-x-auto ${
-          isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
+        {/* Navigation Tabs (sempre fixo abaixo do cabeçalho) */}
+        <div className={`shrink-0 flex border-b px-6 gap-6 text-xs font-bold overflow-x-auto ${
+          isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-200 bg-slate-50'
         }`}>
           <button
             onClick={() => setActiveTab('geral')}
-            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'geral' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap shrink-0 ${getTabClass('geral')}`}
           >
             <Calendar className="w-4 h-4" />
             Vigência &amp; Prazos
           </button>
           <button
             onClick={() => setActiveTab('partes')}
-            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'partes' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap shrink-0 ${getTabClass('partes')}`}
           >
             <Users className="w-4 h-4" />
             Partes ({contract.partes.length})
           </button>
           <button
             onClick={() => setActiveTab('valores')}
-            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'valores' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap shrink-0 ${getTabClass('valores')}`}
           >
             <DollarSign className="w-4 h-4" />
             Valores &amp; Reajuste
           </button>
           <button
             onClick={() => setActiveTab('signatarios')}
-            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'signatarios' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap shrink-0 ${getTabClass('signatarios')}`}
           >
             <ShieldCheck className="w-4 h-4" />
             Assinantes &amp; Testemunhas ({contract.assinantesETestemunhas.length})
           </button>
           <button
             onClick={() => setActiveTab('anomalias')}
-            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-              activeTab === 'anomalias' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
-            }`}
+            className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap shrink-0 ${getTabClass('anomalias')}`}
           >
             <AlertTriangle className="w-4 h-4 text-[#FE5301]" />
             Auditoria ({contract.anomalias?.length || 0})
@@ -131,9 +131,7 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           {contract.textoOriginal && (
             <button
               onClick={() => setActiveTab('texto')}
-              className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap ${
-                activeTab === 'texto' ? 'border-[#FE5301] text-[#FF7A33]' : 'border-transparent text-slate-400 hover:text-white'
-              }`}
+              className={`py-3.5 flex items-center gap-2 border-b-2 transition whitespace-nowrap shrink-0 ${getTabClass('texto')}`}
             >
               <FileCode className="w-4 h-4" />
               Texto Extraído
@@ -141,8 +139,8 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           )}
         </div>
 
-        {/* Tab Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+        {/* Tab Body (única área rolável) */}
+        <div className="p-6 min-h-0 flex-1 overflow-y-auto space-y-6 text-xs">
           {/* 1. Geral & Prazos */}
           {activeTab === 'geral' && (
             <div className="space-y-5">
@@ -468,13 +466,19 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-5 border-t border-white/[0.08] bg-[#0E1017] flex items-center justify-between">
-          <div className="text-[11px] text-slate-400">
+        <div className={`shrink-0 p-5 border-t flex items-center justify-between ${
+          isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-200 bg-slate-50'
+        }`}>
+          <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             Registrado em {formatDate(contract.dataUpload)}
           </div>
           <button
             onClick={onClose}
-            className="px-5 py-2.5 bg-white/[0.08] hover:bg-white/[0.15] text-white text-xs font-bold rounded-xl transition"
+            className={`px-5 py-2.5 text-xs font-bold rounded-xl transition ${
+              isDark
+                ? 'bg-white/[0.08] hover:bg-white/[0.15] text-white'
+                : 'bg-slate-200 hover:bg-slate-300 text-slate-900'
+            }`}
           >
             Fechar Ficha
           </button>
