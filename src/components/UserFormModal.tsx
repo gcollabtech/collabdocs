@@ -12,7 +12,8 @@ import {
   Eye, 
   EyeOff, 
   AlertCircle, 
-  CheckCircle2 
+  CheckCircle2,
+  Loader2
 } from 'lucide-react';
 
 interface UserFormModalProps {
@@ -24,7 +25,7 @@ interface UserFormModalProps {
     role: UserRole;
     password?: string;
     status: 'ativo' | 'inativo';
-  }) => { success: boolean; error?: string };
+  }) => Promise<{ success: boolean; error?: string }>;
   userToEdit?: UserRecord | User | null;
 }
 
@@ -43,6 +44,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState<'ativo' | 'inativo'>('ativo');
   const [showPassword, setShowPassword] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,11 +62,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       setStatus('ativo');
     }
     setError(null);
+    setIsSaving(false);
   }, [userToEdit, isOpen]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -83,28 +86,40 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       return;
     }
 
-    const result = onSave({
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      role,
-      password: password ? password.trim() : undefined,
-      status
-    });
+    if (isEditing && password && password.trim().length > 0 && password.trim().length < 4) {
+      setError('A nova senha deve conter no mínimo 4 caracteres.');
+      return;
+    }
 
-    if (result.success) {
-      onClose();
-    } else {
-      setError(result.error || 'Ocorreu um erro ao salvar o usuário.');
+    setIsSaving(true);
+    try {
+      const result = await onSave({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        role,
+        password: password && password.trim().length > 0 ? password.trim() : undefined,
+        status
+      });
+
+      if (result.success) {
+        onClose();
+      } else {
+        setError(result.error || 'Ocorreu um erro ao salvar o usuário no banco de dados.');
+      }
+    } catch {
+      setError('Falha de comunicação com o servidor ao salvar o usuário.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
-      <div className={`w-full max-w-lg rounded-3xl shadow-2xl border overflow-hidden flex flex-col transition-colors ${
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div className={`w-full max-w-lg rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[92vh] transition-colors ${
         isDark ? 'bg-[#12141D] text-slate-100 border-white/[0.1]' : 'bg-white text-slate-800 border-slate-200'
       }`}>
         {/* Header */}
-        <div className={`p-6 border-b flex items-center justify-between ${
+        <div className={`shrink-0 p-6 border-b flex items-center justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
         }`}>
           <div className="flex items-center gap-3">
@@ -116,12 +131,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 {isEditing ? 'Alterar Dados do Usuário' : 'Novo Usuário do Portal'}
               </h2>
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                {isEditing ? 'Atualize as permissões e dados cadastrais' : 'Preencha os dados de acesso e perfil do colaborador'}
+                {isEditing ? 'As alterações são gravadas diretamente no banco de dados' : 'Preencha os dados de acesso e perfil do colaborador'}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            disabled={isSaving}
             className={`p-2 rounded-xl transition ${
               isDark ? 'text-slate-400 hover:text-white hover:bg-white/[0.05]' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'
             }`}
@@ -131,7 +147,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-6 min-h-0 flex-1 overflow-y-auto space-y-4 text-xs">
           {error && (
             <div className="p-3.5 rounded-xl bg-[#E5484D]/15 border border-[#E5484D]/30 text-[#FF6369] flex items-start gap-2.5">
               <AlertCircle className="w-4 h-4 text-[#E5484D] shrink-0 mt-0.5" />
@@ -228,7 +244,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 {isEditing ? 'Nova Senha (Opcional)' : 'Senha Inicial'}
               </label>
               {isEditing && (
-                <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deixe em branco para não alterar</span>
+                <span className={`text-[10px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Deixe em branco para manter a senha atual</span>
               )}
             </div>
             <div className="relative">
@@ -261,6 +277,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
+              disabled={isSaving}
               className={`px-4 py-2 text-xs font-bold transition ${
                 isDark ? 'text-slate-400 hover:text-white' : 'text-slate-500 hover:text-slate-800'
               }`}
@@ -269,10 +286,20 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
+              disabled={isSaving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] disabled:opacity-70 text-white text-xs font-black rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
             >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{isEditing ? 'Salvar Alterações' : 'Cadastrar Usuário'}</span>
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Gravando no Banco...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{isEditing ? 'Salvar Alterações' : 'Cadastrar Usuário'}</span>
+                </>
+              )}
             </button>
           </div>
         </form>

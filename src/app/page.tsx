@@ -166,7 +166,12 @@ export default function Home() {
         {/* Conteúdo Dinâmico */}
         <main className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
           {currentNav === 'usuarios' ? (
-            <UsersManagementView currentUser={session.user} />
+            <UsersManagementView
+              currentUser={session.user}
+              onCurrentUserUpdated={(updatedUser) =>
+                setSession(prev => (prev ? { ...prev, user: updatedUser } : prev))
+              }
+            />
           ) : currentNav === 'dashboard' ? (
             <DashboardView
               metrics={metrics}

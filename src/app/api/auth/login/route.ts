@@ -40,7 +40,8 @@ export async function POST(req: NextRequest) {
     }
 
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+    const days = body.rememberMe ? 30 : 1;
+    const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
 
     const session: AuthSession = {
       user: {

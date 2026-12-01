@@ -1,15 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { User, UserRecord, UserRole, isUserAdmin } from '@/types/auth';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { User, UserRole, isUserAdmin } from '@/types/auth';
+import { updateSessionUser } from '@/lib/authService';
 import { useTheme } from '@/contexts/ThemeContext';
-import { 
-  getStoredUsers, 
-  createUser, 
-  updateUser, 
-  deleteUser, 
-  resetUsersToDefault 
-} from '@/lib/authService';
 import { UserFormModal } from './UserFormModal';
 import { 
   Users, 
@@ -20,62 +14,68 @@ import {
   Briefcase, 
   UserCheck, 
   CheckCircle2, 
-  XCircle, 
   Edit3, 
   Trash2, 
   AlertTriangle,
-  RotateCcw,
+  RefreshCw,
   Mail,
   Calendar,
   Lock,
-  KeyRound
+  Loader2
 } from 'lucide-react';
 
 interface UsersManagementViewProps {
   currentUser: User | null;
+  onCurrentUserUpdated?: (user: User) => void;
 }
 
-export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ currentUser }) => {
+export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
+  currentUser,
+  onCurrentUserUpdated
+}) => {
   const { isDark } = useTheme();
-  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRole, setSelectedRole] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
-  
+
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [userToEdit, setUserToEdit] = useState<UserRecord | null>(null);
-  
+  const [userToEdit, setUserToEdit] = useState<User | null>(null);
+
   // Notification states
   const [alertMessage, setAlertMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Carregar usuários
-  const loadUsers = async () => {
-    const list = getStoredUsers();
-    setUsers(list);
-
-    try {
-      const res = await fetch('/api/users');
-      const data = await res.json();
-      if (data.success && Array.isArray(data.users) && data.users.length > 0) {
-        setUsers(data.users);
-      }
-    } catch (err) {
-      console.warn('Sync de usuários com SQLite:', err);
-    }
-  };
-
-  useEffect(() => {
-    loadUsers();
-  }, []);
-
-  // Notificação temporária
-  const showToast = (type: 'success' | 'error', text: string) => {
+  const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setAlertMessage({ type, text });
     setTimeout(() => {
       setAlertMessage(null);
-    }, 4000);
-  };
+    }, 4500);
+  }, []);
+
+  // Carregar usuários diretamente do banco de dados (/api/users)
+  const loadUsers = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch('/api/users', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.users)) {
+        setUsers(data.users);
+      } else {
+        showToast('error', data.error || 'Erro ao carregar usuários do banco de dados.');
+      }
+    } catch (err) {
+      console.error('Erro ao buscar usuários no banco:', err);
+      showToast('error', 'Falha de conexão ao buscar usuários no banco de dados.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
 
   // Filtragem
   const filteredUsers = useMemo(() => {
@@ -105,83 +105,91 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
   // Se o usuário logado não for admin
   if (!isUserAdmin(currentUser)) {
     return (
-      <div className="bg-[#12141D] border border-[#E5484D]/30 rounded-2xl p-10 text-center max-w-xl mx-auto my-12">
+      <div className={`border border-[#E5484D]/30 rounded-2xl p-10 text-center max-w-xl mx-auto my-12 ${
+        isDark ? 'bg-[#12141D]' : 'bg-white shadow-sm'
+      }`}>
         <ShieldAlert className="w-14 h-14 text-[#E5484D] mx-auto mb-4" />
-        <h2 className="text-xl font-bold text-white mb-2">Acesso Restrito ao Perfil Administrador</h2>
-        <p className="text-sm text-slate-400 mb-6">
+        <h2 className={`text-xl font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+          Acesso Restrito ao Perfil Administrador
+        </h2>
+        <p className={`text-sm mb-6 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
           Você não possui privilégios para gerenciar usuários e credenciais do portal. Entre em contato com a Diretoria Jurídica ou o Administrador do sistema.
         </p>
-        <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] rounded-xl text-xs text-slate-400 border border-white/[0.08]">
+        <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs border ${
+          isDark ? 'bg-white/[0.04] text-slate-400 border-white/[0.08]' : 'bg-slate-50 text-slate-600 border-slate-200'
+        }`}>
           <span>Seu perfil atual:</span>
-          <span className="font-bold text-white">{currentUser?.role || 'Visitante'}</span>
+          <span className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{currentUser?.role || 'Visitante'}</span>
         </div>
       </div>
     );
   }
 
-  // Handlers de Ações
+  // Handlers de Ações (100% persistidos no Banco de Dados)
   const handleOpenCreate = () => {
     setUserToEdit(null);
     setIsModalOpen(true);
   };
 
-  const handleOpenEdit = (user: UserRecord) => {
+  const handleOpenEdit = (user: User) => {
     setUserToEdit(user);
     setIsModalOpen(true);
   };
 
-  const handleSaveUser = (data: {
+  const handleSaveUser = async (data: {
     name: string;
     email: string;
     role: UserRole;
     password?: string;
     status: 'ativo' | 'inativo';
-  }) => {
-    if (userToEdit) {
-      // Editar
-      const res = updateUser(userToEdit.id, data);
-      if (res.success) {
-        fetch(`/api/users/${userToEdit.id}`, {
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      if (userToEdit) {
+        // Atualizar usuário existente no banco
+        const res = await fetch(`/api/users/${userToEdit.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
-        }).then(loadUsers).catch(console.error);
+        });
+        const json = await res.json();
 
-        loadUsers();
-        showToast('success', `Usuário "${data.name}" atualizado com sucesso no banco de dados!`);
-        return { success: true };
+        if (res.ok && json.success) {
+          if (json.user && currentUser && json.user.id === currentUser.id) {
+            updateSessionUser(json.user);
+            onCurrentUserUpdated?.(json.user);
+          }
+          await loadUsers();
+          showToast('success', `Usuário "${data.name}" atualizado permanentemente no banco de dados!`);
+          return { success: true };
+        }
+        return { success: false, error: json.error || 'Erro ao atualizar usuário no banco.' };
       } else {
-        return { success: false, error: res.error };
-      }
-    } else {
-      // Criar
-      if (!data.password) {
-        return { success: false, error: 'A senha é obrigatória para novos usuários.' };
-      }
-      const res = createUser({
-        name: data.name,
-        email: data.email,
-        role: data.role,
-        password: data.password,
-        status: data.status
-      });
-      if (res.success) {
-        fetch('/api/users', {
+        // Cadastrar novo usuário no banco
+        if (!data.password) {
+          return { success: false, error: 'A senha é obrigatória para novos usuários.' };
+        }
+
+        const res = await fetch('/api/users', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
-        }).then(loadUsers).catch(console.error);
+        });
+        const json = await res.json();
 
-        loadUsers();
-        showToast('success', `Usuário "${data.name}" cadastrado com sucesso no banco de dados!`);
-        return { success: true };
-      } else {
-        return { success: false, error: res.error };
+        if (res.ok && json.success) {
+          await loadUsers();
+          showToast('success', `Usuário "${data.name}" cadastrado permanentemente no banco de dados!`);
+          return { success: true };
+        }
+        return { success: false, error: json.error || 'Erro ao cadastrar usuário no banco.' };
       }
+    } catch (err) {
+      console.error('Erro ao salvar usuário:', err);
+      return { success: false, error: 'Falha de comunicação com o banco de dados.' };
     }
   };
 
-  const handleDelete = (user: UserRecord) => {
+  const handleDelete = async (user: User) => {
     if (user.id === currentUser?.id) {
       alert('Você não pode excluir sua própria conta enquanto estiver logado.');
       return;
@@ -192,32 +200,25 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
     }
 
     const confirmDelete = window.confirm(
-      `Deseja realmente remover o usuário "${user.name}" (${user.email})?\nEsta ação revogará imediatamente o acesso deste usuário ao sistema.`
+      `Deseja realmente remover o usuário "${user.name}" (${user.email})?\nEsta ação revogará imediatamente o acesso deste usuário no banco de dados.`
     );
 
-    if (confirmDelete) {
-      const res = deleteUser(user.id, currentUser?.id);
-      if (res.success) {
-        fetch(`/api/users/${user.id}?currentUserId=${currentUser?.id}`, {
-          method: 'DELETE'
-        }).then(loadUsers).catch(console.error);
+    if (!confirmDelete) return;
 
-        loadUsers();
-        showToast('success', `Usuário "${user.name}" removido com sucesso.`);
+    try {
+      const res = await fetch(`/api/users/${user.id}?currentUserId=${encodeURIComponent(currentUser?.id || '')}`, {
+        method: 'DELETE'
+      });
+      const json = await res.json();
+
+      if (res.ok && json.success) {
+        await loadUsers();
+        showToast('success', `Usuário "${user.name}" removido do banco de dados.`);
       } else {
-        showToast('error', res.error || 'Erro ao remover usuário.');
+        showToast('error', json.error || 'Erro ao remover usuário.');
       }
-    }
-  };
-
-  const handleResetDefaults = () => {
-    const confirmReset = window.confirm(
-      'Restaurar os 3 usuários padrões da Collab (admin, jurídico e compliance)?\nNovos usuários criados manualmente serão sobrescritos.'
-    );
-    if (confirmReset) {
-      resetUsersToDefault();
-      loadUsers();
-      showToast('success', 'Usuários restaurados para a configuração padrão.');
+    } catch {
+      showToast('error', 'Falha de comunicação ao remover usuário do banco.');
     }
   };
 
@@ -233,15 +234,15 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
         );
       case 'Gestor de Contratos':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
-            <Briefcase className="w-3.5 h-3.5 text-blue-400" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-500/15 text-blue-500 border border-blue-500/30">
+            <Briefcase className="w-3.5 h-3.5 text-blue-500" />
             {role}
           </span>
         );
       case 'Analista de Compliance':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-500/15 text-purple-400 border border-purple-500/30">
-            <UserCheck className="w-3.5 h-3.5 text-purple-400" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-500/15 text-purple-500 border border-purple-500/30">
+            <UserCheck className="w-3.5 h-3.5 text-purple-500" />
             {role}
           </span>
         );
@@ -255,15 +256,15 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
         <div 
           className={`flex items-center justify-between p-4 rounded-xl border animate-in fade-in slide-in-from-top-2 duration-300 ${
             alertMessage.type === 'success' 
-              ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' 
-              : 'bg-rose-950/60 border-rose-500/40 text-rose-300'
+              ? (isDark ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-emerald-50 border-emerald-300 text-emerald-800')
+              : (isDark ? 'bg-rose-950/60 border-rose-500/40 text-rose-300' : 'bg-rose-50 border-rose-300 text-rose-800')
           }`}
         >
           <div className="flex items-center gap-3">
             {alertMessage.type === 'success' ? (
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
             ) : (
-              <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
+              <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0" />
             )}
             <span className="text-xs font-semibold">{alertMessage.text}</span>
           </div>
@@ -290,22 +291,23 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
             </h2>
           </div>
           <p className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Inclusão, alteração de perfis corporativos e controle de credenciais ativas no portal.
+            Usuários e senhas gravados de forma permanente no banco de dados (preservados em todas as atualizações do portal).
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <button
-            onClick={handleResetDefaults}
-            title="Restaurar usuários originais"
+            onClick={loadUsers}
+            disabled={isLoading}
+            title="Recarregar lista do banco de dados"
             className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition ${
               isDark 
                 ? 'border-white/[0.08] hover:border-white/20 bg-white/[0.03] text-slate-300 hover:text-white' 
                 : 'border-slate-200 hover:border-slate-300 bg-slate-50 text-slate-700 hover:text-slate-900'
             }`}
           >
-            <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-            <span className="hidden sm:inline">Padrões Collab</span>
+            <RefreshCw className={`w-3.5 h-3.5 text-[#FE5301] ${isLoading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Atualizar</span>
           </button>
 
           <button
@@ -320,7 +322,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
 
       {/* 2. KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Total */}
         <div className={`p-4 rounded-xl border transition-colors ${
           isDark ? 'bg-[#12141D] border-white/[0.06]' : 'bg-white border-slate-200 shadow-xs'
         }`}>
@@ -333,7 +334,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
           </div>
         </div>
 
-        {/* Administradores / Diretores */}
         <div className={`p-4 rounded-xl border transition-colors ${
           isDark ? 'bg-[#12141D] border-white/[0.06]' : 'bg-white border-slate-200 shadow-xs'
         }`}>
@@ -344,7 +344,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
           <div className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{stats.admins}</div>
         </div>
 
-        {/* Gestores de Contratos */}
         <div className={`p-4 rounded-xl border transition-colors ${
           isDark ? 'bg-[#12141D] border-white/[0.06]' : 'bg-white border-slate-200 shadow-xs'
         }`}>
@@ -355,7 +354,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
           <div className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>{stats.gestores}</div>
         </div>
 
-        {/* Compliance */}
         <div className={`p-4 rounded-xl border transition-colors ${
           isDark ? 'bg-[#12141D] border-white/[0.06]' : 'bg-white border-slate-200 shadow-xs'
         }`}>
@@ -371,7 +369,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
       <div className={`p-4 rounded-xl border flex flex-col md:flex-row gap-3 items-center justify-between transition-colors ${
         isDark ? 'bg-[#12141D] border-white/[0.08]' : 'bg-white border-slate-200 shadow-xs'
       }`}>
-        {/* Search Input */}
         <div className="relative w-full md:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -387,9 +384,7 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
           />
         </div>
 
-        {/* Filtros Dropdown */}
         <div className="flex items-center gap-2.5 w-full md:w-auto">
-          {/* Perfil */}
           <select
             value={selectedRole}
             onChange={(e) => setSelectedRole(e.target.value)}
@@ -406,7 +401,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
             <option value="Analista de Compliance">Analista de Compliance</option>
           </select>
 
-          {/* Status */}
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
@@ -421,7 +415,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
             <option value="inativo">Inativos</option>
           </select>
 
-          {/* Contador de resultados */}
           <span className={`text-[11px] font-semibold hidden sm:inline ml-2 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             {filteredUsers.length} de {users.length}
           </span>
@@ -448,7 +441,14 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
               </tr>
             </thead>
             <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
-              {filteredUsers.length === 0 ? (
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-slate-400">
+                    <Loader2 className="w-7 h-7 text-[#FE5301] mx-auto mb-2 animate-spin" />
+                    <p className="text-xs font-semibold">Carregando usuários do banco de dados...</p>
+                  </td>
+                </tr>
+              ) : filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-slate-400">
                     <Users className="w-10 h-10 text-slate-400 mx-auto mb-2 opacity-50" />
@@ -466,7 +466,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
                       key={user.id}
                       className={`transition group ${isDark ? 'hover:bg-white/[0.02]' : 'hover:bg-slate-50'}`}
                     >
-                      {/* Usuário: Avatar, Nome e E-mail */}
                       <td className="py-4 px-5">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#FE5301] to-[#FF7A33] border border-[#FE5301]/40 flex items-center justify-center text-white font-black text-xs shrink-0 shadow-md shadow-[#FE5301]/20">
@@ -489,12 +488,10 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
                         </div>
                       </td>
 
-                      {/* Cargo / Perfil */}
                       <td className="py-4 px-5">
                         {getRoleBadge(user.role)}
                       </td>
 
-                      {/* Status */}
                       <td className="py-4 px-5">
                         {user.status === 'ativo' ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
@@ -509,7 +506,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
                         )}
                       </td>
 
-                      {/* Data de Cadastro */}
                       <td className={`py-4 px-5 font-medium text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                         <div className="flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
@@ -517,10 +513,8 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
                         </div>
                       </td>
 
-                      {/* Ações (Editar, Excluir) */}
                       <td className="py-4 px-5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {/* Editar */}
                           <button
                             onClick={() => handleOpenEdit(user)}
                             title="Editar usuário"
@@ -533,7 +527,6 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
 
-                          {/* Excluir */}
                           <button
                             onClick={() => handleDelete(user)}
                             disabled={isCurrent || isMainAdmin}
@@ -572,7 +565,7 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({ curren
         }`}>
           <div className="flex items-center gap-2">
             <Lock className="w-3.5 h-3.5 text-[#FE5301]" />
-            <span>Módulo restrito com auditoria de credenciais ativas.</span>
+            <span>Persistência direta no banco de dados com auditoria de credenciais.</span>
           </div>
           <div className={`text-[11px] ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
             Regra Grupo Collab: Apenas Diretores e Administradores possuem permissão de escrita.
