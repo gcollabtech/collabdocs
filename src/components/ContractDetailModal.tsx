@@ -145,78 +145,90 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           {activeTab === 'geral' && (
             <div className="space-y-5">
               {contract.resumo && (
-                <div className="p-4 bg-[#181B26] rounded-2xl border border-white/[0.06] text-slate-300 leading-relaxed">
-                  <strong className="text-white block mb-1 font-bold">Objeto do Instrumento:</strong>
+                <div className={`p-4 rounded-2xl border leading-relaxed ${
+                  isDark
+                    ? 'bg-[#181B26] border-white/[0.06] text-slate-300'
+                    : 'bg-slate-50 border-slate-200 text-slate-800'
+                }`}>
+                  <strong className={`block mb-1 font-bold ${isDark ? 'text-white' : 'text-black'}`}>Objeto do Instrumento:</strong>
                   {contract.resumo}
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
-                  <h4 className="font-bold text-white flex items-center gap-2 border-b border-white/[0.06] pb-2.5">
-                    <Calendar className="w-4 h-4 text-[#FF7A33]" />
+                <div className={`p-5 rounded-2xl border space-y-3 ${
+                  isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'
+                }`}>
+                  <h4 className={`font-bold flex items-center gap-2 border-b pb-2.5 ${
+                    isDark ? 'text-white border-white/[0.06]' : 'text-black border-slate-200'
+                  }`}>
+                    <Calendar className="w-4 h-4 text-[#FE5301]" />
                     <span>Datas e Vigência</span>
                   </h4>
                   <div className="space-y-2.5">
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Data de Celebração:</span>
-                      <strong className="text-white">{formatDate(contract.dataContrato)}</strong>
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Data de Celebração:</span>
+                      <strong className={isDark ? 'text-white' : 'text-black'}>{formatDate(contract.dataContrato)}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Início da Vigência:</span>
-                      <strong className="text-white">{formatDate(contract.prazos.dataInicio)}</strong>
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Início da Vigência:</span>
+                      <strong className={isDark ? 'text-white' : 'text-black'}>{formatDate(contract.prazos.dataInicio)}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Validade / Término:</span>
-                      <strong className="text-[#FF7A33]">{formatDate(contract.validade)}</strong>
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Validade / Término:</span>
+                      <strong className="text-[#FE5301]">{formatDate(contract.validade)}</strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Tipo de Vigência:</span>
-                      <span className="font-bold text-white">
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Tipo de Vigência:</span>
+                      <span className={`font-bold ${isDark ? 'text-white' : 'text-black'}`}>
                         {contract.prazos.prazoDeterminado ? 'Prazo Determinado' : 'Prazo Indeterminado'}
                       </span>
                     </div>
                     {contract.prazos.duracaoMeses && (
                       <div className="flex justify-between">
-                        <span className="text-slate-400">Duração Contratual:</span>
-                        <span className="font-bold text-white">{contract.prazos.duracaoMeses} meses</span>
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Duração Contratual:</span>
+                        <span className={`font-bold ${isDark ? 'text-white' : 'text-black'}`}>{contract.prazos.duracaoMeses} meses</span>
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
-                  <h4 className="font-bold text-white flex items-center gap-2 border-b border-white/[0.06] pb-2.5">
-                    <Clock className="w-4 h-4 text-[#FF7A33]" />
+                <div className={`p-5 rounded-2xl border space-y-3 ${
+                  isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'
+                }`}>
+                  <h4 className={`font-bold flex items-center gap-2 border-b pb-2.5 ${
+                    isDark ? 'text-white border-white/[0.06]' : 'text-black border-slate-200'
+                  }`}>
+                    <Clock className="w-4 h-4 text-[#FE5301]" />
                     <span>Prazos &amp; Renovação</span>
                   </h4>
                   <div className="space-y-2.5">
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Renovação Automática:</span>
-                      <strong className={contract.prazos.renovacaoAutomatica ? 'text-[#FF7A33]' : 'text-white'}>
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Renovação Automática:</span>
+                      <strong className={contract.prazos.renovacaoAutomatica ? 'text-[#FE5301]' : (isDark ? 'text-white' : 'text-black')}>
                         {contract.prazos.renovacaoAutomatica ? 'Sim (Automática)' : 'Não'}
                       </strong>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-400">Aviso Prévio Mínimo:</span>
-                      <strong className="text-white">{contract.prazos.diasAvisoPrevio || 30} dias</strong>
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Aviso Prévio Mínimo:</span>
+                      <strong className={isDark ? 'text-white' : 'text-black'}>{contract.prazos.diasAvisoPrevio || 30} dias</strong>
                     </div>
                     {contract.prazos.prazoLimiteRenovacao && (
                       <div className="flex justify-between">
-                        <span className="text-slate-400">Data Limite p/ Não-Renovação:</span>
-                        <strong className="text-[#FF6369]">{formatDate(contract.prazos.prazoLimiteRenovacao)}</strong>
+                        <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Data Limite p/ Não-Renovação:</span>
+                        <strong className="text-[#E5484D]">{formatDate(contract.prazos.prazoLimiteRenovacao)}</strong>
                       </div>
                     )}
-                    <div className="flex justify-between pt-2 border-t border-white/[0.06]">
-                      <span className="text-slate-400">Vencimento:</span>
+                    <div className={`flex justify-between pt-2 border-t ${isDark ? 'border-white/[0.06]' : 'border-slate-200'}`}>
+                      <span className={isDark ? 'text-slate-400' : 'text-slate-600'}>Vencimento:</span>
                       {contract.diasParaVencer !== undefined ? (
                         contract.diasParaVencer < 0 ? (
-                          <span className="font-bold text-[#FF6369]">Expirado há {Math.abs(contract.diasParaVencer)} dias</span>
+                          <span className="font-bold text-[#E5484D]">Expirado há {Math.abs(contract.diasParaVencer)} dias</span>
                         ) : (
-                          <span className="font-bold text-[#FF7A33]">Resta(m) {contract.diasParaVencer} dias</span>
+                          <span className="font-bold text-[#FE5301]">Resta(m) {contract.diasParaVencer} dias</span>
                         )
                       ) : (
-                        <span className="text-slate-300 font-bold">Vigente</span>
+                        <span className={`font-bold ${isDark ? 'text-slate-300' : 'text-emerald-700'}`}>Vigente</span>
                       )}
                     </div>
                   </div>
@@ -332,47 +344,49 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           {activeTab === 'valores' && (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26]">
-                  <span className="text-slate-400 block text-[11px] font-semibold uppercase">Valor Mensal</span>
-                  <div className="text-xl font-black text-[#FF7A33] mt-1">
+                <div className={`p-5 rounded-2xl border ${isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'}`}>
+                  <span className={`block text-[11px] font-semibold uppercase ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Valor Mensal</span>
+                  <div className="text-xl font-black text-[#FE5301] mt-1">
                     {formatCurrency(contract.valores.valorMensal)}
                   </div>
                 </div>
-                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26]">
-                  <span className="text-slate-400 block text-[11px] font-semibold uppercase">Valor Global Estimado</span>
-                  <div className="text-xl font-black text-white mt-1">
+                <div className={`p-5 rounded-2xl border ${isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'}`}>
+                  <span className={`block text-[11px] font-semibold uppercase ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Valor Global Estimado</span>
+                  <div className={`text-xl font-black mt-1 ${isDark ? 'text-white' : 'text-black'}`}>
                     {formatCurrency(contract.valores.valorTotal)}
                   </div>
                 </div>
-                <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26]">
-                  <span className="text-slate-400 block text-[11px] font-semibold uppercase">Índice de Reajuste</span>
-                  <div className="text-xl font-black text-[#FF7A33] mt-1">
+                <div className={`p-5 rounded-2xl border ${isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'}`}>
+                  <span className={`block text-[11px] font-semibold uppercase ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Índice de Reajuste</span>
+                  <div className="text-xl font-black text-[#FE5301] mt-1">
                     {contract.valores.indiceReajuste || 'Sem reajuste'}
                   </div>
                 </div>
               </div>
 
-              <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">
-                <h4 className="font-bold text-white border-b border-white/[0.06] pb-2">Condições Financeiras &amp; Garantias</h4>
-                <div className="grid grid-cols-2 gap-3 text-slate-300">
+              <div className={`p-5 rounded-2xl border space-y-3 ${isDark ? 'border-white/[0.06] bg-[#181B26]' : 'border-slate-200 bg-slate-50'}`}>
+                <h4 className={`font-bold border-b pb-2 ${isDark ? 'text-white border-white/[0.06]' : 'text-black border-slate-200'}`}>
+                  Condições Financeiras &amp; Garantias
+                </h4>
+                <div className={`grid grid-cols-2 gap-3 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                   <div>
-                    <span className="text-slate-400 block text-[11px]">Forma de Liquidação:</span>
-                    <span className="font-bold text-white">{contract.valores.formaPagamento || 'Boleto / Transferência'}</span>
+                    <span className={`block text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Forma de Liquidação:</span>
+                    <span className={`font-bold ${isDark ? 'text-white' : 'text-black'}`}>{contract.valores.formaPagamento || 'Boleto / Transferência'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[11px]">Dia de Vencimento:</span>
-                    <span className="font-bold text-white">Dia {contract.valores.diaVencimento || '10'} de cada mês</span>
+                    <span className={`block text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Dia de Vencimento:</span>
+                    <span className={`font-bold ${isDark ? 'text-white' : 'text-black'}`}>Dia {contract.valores.diaVencimento || '10'} de cada mês</span>
                   </div>
                   {contract.valores.multaRescisoriaPercentual && (
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Multa Rescisória:</span>
-                      <span className="font-bold text-white">{contract.valores.multaRescisoriaPercentual}% sobre o saldo</span>
+                      <span className={`block text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Multa Rescisória:</span>
+                      <span className={`font-bold ${isDark ? 'text-white' : 'text-black'}`}>{contract.valores.multaRescisoriaPercentual}% sobre o saldo</span>
                     </div>
                   )}
                   {contract.valores.garantiaTipo && (
                     <div>
-                      <span className="text-slate-400 block text-[11px]">Garantia:</span>
-                      <span className="font-bold text-white capitalize">{contract.valores.garantiaTipo.replace(/_/g, ' ')}</span>
+                      <span className={`block text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>Garantia:</span>
+                      <span className={`font-bold capitalize ${isDark ? 'text-white' : 'text-black'}`}>{contract.valores.garantiaTipo.replace(/_/g, ' ')}</span>
                     </div>
                   )}
                 </div>
@@ -383,41 +397,64 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           {/* 4. Assinantes Legais e Testemunhas */}
           {activeTab === 'signatarios' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h4 className="font-bold text-white">Signatários Legais e Testemunhas Instrumentárias</h4>
-                <span className="text-[11px] text-[#FF7A33]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className={`font-bold ${isDark ? 'text-white' : 'text-black'}`}>
+                  Signatários Legais e Testemunhas Instrumentárias
+                </h4>
+                <span className="text-[11px] font-semibold text-[#FE5301]">
                   Art. 784, III do CPC exige 2 testemunhas para título executivo.
                 </span>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-white/[0.08]">
+              <div className={`overflow-x-auto rounded-2xl border ${
+                isDark ? 'border-white/[0.08] bg-[#12141C]' : 'border-slate-200 bg-white'
+              }`}>
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#0B0D13] border-b border-white/[0.06] text-slate-400 font-bold uppercase text-[11px]">
+                  <thead className={`border-b font-bold uppercase text-[11px] ${
+                    isDark
+                      ? 'bg-[#0B0D13] border-white/[0.06] text-slate-300'
+                      : 'bg-slate-100 border-slate-200 text-black'
+                  }`}>
                     <tr>
                       <th className="py-3 px-4">Nome Completo</th>
-                      <th className="py-3 px-4">Documento (CPF)</th>
+                      <th className="py-3 px-4">Documento (CPF/CNPJ)</th>
                       <th className="py-3 px-4">Qualificação</th>
                       <th className="py-3 px-4">Classificação</th>
                       <th className="py-3 px-4">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.04]">
+                  <tbody className={`divide-y ${isDark ? 'divide-white/[0.06]' : 'divide-slate-200'}`}>
                     {contract.assinantesETestemunhas.map((signer, idx) => (
-                      <tr key={signer.id || idx} className="hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 font-bold text-white">{signer.nome}</td>
-                        <td className="py-3 px-4 font-mono text-slate-300">{signer.documento}</td>
-                        <td className="py-3 px-4 text-slate-400">{signer.papel}</td>
+                      <tr
+                        key={signer.id || idx}
+                        className={isDark ? 'hover:bg-white/[0.03]' : 'hover:bg-slate-50 bg-white'}
+                      >
+                        <td className={`py-3 px-4 font-bold ${isDark ? 'text-white' : 'text-black'}`}>
+                          {signer.nome}
+                        </td>
+                        <td className={`py-3 px-4 font-mono font-semibold ${isDark ? 'text-slate-100' : 'text-black'}`}>
+                          {signer.documento}
+                        </td>
+                        <td className={`py-3 px-4 font-medium ${isDark ? 'text-slate-300' : 'text-black'}`}>
+                          {signer.papel}
+                        </td>
                         <td className="py-3 px-4">
                           <span className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold ${
                             signer.tipo === 'testemunha'
-                              ? 'bg-[#FE5301]/20 text-[#FF7A33] border border-[#FE5301]/30'
-                              : 'bg-white/[0.08] text-white'
+                              ? (isDark
+                                  ? 'bg-[#FE5301]/20 text-[#FF7A33] border border-[#FE5301]/30'
+                                  : 'bg-orange-100 text-[#D44200] border border-orange-300')
+                              : (isDark
+                                  ? 'bg-white/[0.1] text-white'
+                                  : 'bg-slate-200 text-black')
                           }`}>
                             {signer.tipo === 'testemunha' ? 'Testemunha' : 'Legal'}
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="inline-flex items-center gap-1.5 text-[#4CC38A] font-bold">
+                          <span className={`inline-flex items-center gap-1.5 font-bold ${
+                            isDark ? 'text-[#4CC38A]' : 'text-emerald-700'
+                          }`}>
                             <CheckCircle2 className="w-3.5 h-3.5" /> Assinado
                           </span>
                         </td>
@@ -433,11 +470,11 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           {activeTab === 'anomalias' && (
             <div className="space-y-4">
               <div>
-                <h4 className="font-bold text-white flex items-center gap-2">
+                <h4 className={`font-bold flex items-center gap-2 ${isDark ? 'text-white' : 'text-black'}`}>
                   <AlertTriangle className="w-4 h-4 text-[#FE5301]" />
                   <span>Auditoria de Conformidade e Riscos Jurídicos</span>
                 </h4>
-                <p className="text-slate-400 text-[11px] mt-0.5">
+                <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                   Pontos detectados pelo motor que demandam ação corretiva ou aditamento.
                 </p>
               </div>
@@ -445,10 +482,14 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
               {contract.anomalias && contract.anomalias.length > 0 ? (
                 <ContractAnomalyBadge anomalias={contract.anomalias} />
               ) : (
-                <div className="text-center py-10 bg-[#30A46C]/10 border border-[#30A46C]/25 rounded-2xl">
+                <div className={`text-center py-10 border rounded-2xl ${
+                  isDark ? 'bg-[#30A46C]/10 border-[#30A46C]/25' : 'bg-emerald-50 border-emerald-200'
+                }`}>
                   <CheckCircle2 className="w-10 h-10 text-[#30A46C] mx-auto mb-2" />
-                  <p className="font-bold text-white">Instrumento em Plena Conformidade!</p>
-                  <p className="text-[#9DE8C2] text-xs mt-1">Nenhuma anomalia, inconsistência de datas ou falta de testemunhas detectada.</p>
+                  <p className={`font-bold ${isDark ? 'text-white' : 'text-black'}`}>Instrumento em Plena Conformidade!</p>
+                  <p className={`text-xs mt-1 ${isDark ? 'text-[#9DE8C2]' : 'text-emerald-800'}`}>
+                    Nenhuma anomalia, inconsistência de datas ou falta de testemunhas detectada.
+                  </p>
                 </div>
               )}
             </div>
@@ -457,8 +498,14 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           {/* 6. Texto Bruto */}
           {activeTab === 'texto' && contract.textoOriginal && (
             <div className="space-y-2">
-              <span className="text-[11px] text-slate-400 font-semibold">Conteúdo textual extraído:</span>
-              <pre className="p-5 bg-[#0A0C12] text-slate-300 rounded-2xl text-[11px] font-mono whitespace-pre-wrap overflow-x-auto max-h-[350px] border border-white/[0.08]">
+              <span className={`text-[11px] font-semibold ${isDark ? 'text-slate-400' : 'text-slate-700'}`}>
+                Conteúdo textual extraído:
+              </span>
+              <pre className={`p-5 rounded-2xl text-[11px] font-mono whitespace-pre-wrap overflow-x-auto max-h-[380px] border ${
+                isDark
+                  ? 'bg-[#0A0C12] text-slate-300 border-white/[0.08]'
+                  : 'bg-slate-50 text-black border-slate-200'
+              }`}>
                 {contract.textoOriginal}
               </pre>
             </div>
