@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { AuthSession } from '@/types/auth';
-import { loginUser, DEFAULT_USERS } from '@/lib/authService';
+import { loginUser } from '@/lib/authService';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
   Lock, 
@@ -49,12 +49,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
     }
   };
 
-  const handleQuickLogin = (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    setError(null);
-  };
-
   const logoSrc = isDark ? '/logo/collabdocs-dark-mode.png' : '/logo/collabdocs-transparent.png';
 
   return (
@@ -87,21 +81,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             ? 'bg-[#12141D] border-white/[0.08] shadow-2xl' 
             : 'bg-white border-slate-200 shadow-xl'
         }`}>
-          {/* Logo e Título */}
-          <div className="flex flex-col items-center text-center space-y-3">
+          {/* Logo em Destaque */}
+          <div className="flex flex-col items-center justify-center py-2">
             <img
               src={logoSrc}
-              alt="CollabDocs Logo"
-              className="h-12 w-auto object-contain"
+              alt="CollabDocs - Gestão de Documentos"
+              className="h-20 sm:h-24 w-auto max-w-[300px] object-contain"
             />
-            <div>
-              <h2 className={`text-base font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                Acesso ao Portal Corporativo
-              </h2>
-              <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Entre com seu e-mail e senha institucional
-              </p>
-            </div>
           </div>
 
           {/* Banner de Erro */}
@@ -202,39 +188,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               )}
             </button>
           </form>
-
-          {/* Contas de Demonstração Rápidas */}
-          <div className={`pt-4 border-t space-y-2.5 ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
-            <span className={`text-[10px] font-extrabold uppercase tracking-widest block text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Acesso Rápido de Teste (1 Clique)
-            </span>
-            <div className="space-y-1.5">
-              {DEFAULT_USERS.map((u) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => handleQuickLogin(u.email, u.passwordHash)}
-                  className={`w-full p-2.5 rounded-xl border transition text-left flex items-center justify-between group ${
-                    isDark 
-                      ? 'border-white/[0.05] bg-[#181B26]/60 hover:bg-[#1E2232] hover:border-[#FE5301]/30' 
-                      : 'border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-[#FE5301]/30 shadow-2xs'
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <div className={`text-xs font-bold transition truncate ${isDark ? 'text-white group-hover:text-[#FE5301]' : 'text-slate-800 group-hover:text-[#FE5301]'}`}>
-                      {u.name}
-                    </div>
-                    <div className={`text-[10px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      {u.role} • {u.email}
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-[#FE5301] px-2 py-0.5 rounded bg-[#FE5301]/10 group-hover:bg-[#FE5301]/20 shrink-0">
-                    Preencher
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
         {/* Rodapé Seguro */}
