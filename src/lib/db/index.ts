@@ -67,6 +67,7 @@ function initializeSchema(db: DatabaseSync) {
       valores_json TEXT NOT NULL,
       prazos_json TEXT NOT NULL,
       anomalias_json TEXT NOT NULL,
+      topicos_json TEXT DEFAULT '[]',
       dias_para_vencer INTEGER,
       nome_arquivo_original TEXT,
       tamanho_arquivo INTEGER,
@@ -138,6 +139,13 @@ function initializeSchema(db: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
   `);
+
+  // Garantir coluna topicos_json em bancos SQLite já existentes
+  try {
+    db.exec("ALTER TABLE contracts ADD COLUMN topicos_json TEXT DEFAULT '[]';");
+  } catch {
+    // coluna já existe
+  }
 }
 
 function seedInitialData(db: DatabaseSync) {

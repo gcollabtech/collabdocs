@@ -258,6 +258,42 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                   ))}
                 </div>
               </div>
+
+              {/* Quadro Resumo — Principais Tópicos Separados */}
+              {contract.topicos && contract.topicos.length > 0 && (
+                <div className={`p-5 rounded-2xl border space-y-3 ${
+                  isDark ? 'border-[#FE5301]/25 bg-[#181B26]' : 'border-orange-200 bg-orange-50/40'
+                }`}>
+                  <h4 className={`font-bold flex items-center justify-between border-b pb-2.5 ${
+                    isDark ? 'text-white border-white/[0.06]' : 'text-slate-900 border-orange-200/70'
+                  }`}>
+                    <span className="flex items-center gap-2">
+                      <FileCode className="w-4 h-4 text-[#FE5301]" />
+                      <span>Quadro Resumo — Principais Tópicos</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#FE5301]">
+                      {contract.topicos.length} tópico(s)
+                    </span>
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {contract.topicos.map((topico, idx) => (
+                      <div
+                        key={topico.chave || idx}
+                        className={`p-3.5 rounded-xl border space-y-1 ${
+                          isDark ? 'bg-[#12141C] border-white/[0.06]' : 'bg-white border-slate-200'
+                        }`}
+                      >
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#FE5301] block">
+                          {topico.titulo}
+                        </span>
+                        <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-200' : 'text-slate-700'}`}>
+                          {topico.conteudo}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -150,6 +150,7 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
       prazos,
       partes,
       assinantesETestemunhas,
+      topicos: extractedResult.topicos,
       anomalias,
       diasParaVencer: extractedResult.diasParaVencer,
       dataUpload: new Date().toISOString().split('T')[0],
@@ -550,6 +551,36 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* 4.5 Quadro Resumo - Principais Tópicos Separados */}
+              {extractedResult.topicos && extractedResult.topicos.length > 0 && (
+                <div className="p-5 rounded-2xl border border-[#FE5301]/25 bg-[#181B26] space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/[0.06] pb-2.5">
+                    <span className="text-xs font-bold text-white flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-[#FE5301]" />
+                      <span>Quadro Resumo — Principais Tópicos Separados</span>
+                    </span>
+                    <span className="text-[11px] text-[#FF7A33] font-semibold">
+                      {extractedResult.topicos.length} tópico(s) identificado(s)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {extractedResult.topicos.map((t, idx) => (
+                      <div
+                        key={t.chave || idx}
+                        className="p-3 rounded-xl bg-[#12141C] border border-white/[0.06] space-y-1"
+                      >
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#FF7A33] block">
+                          {t.titulo}
+                        </span>
+                        <p className="text-xs text-slate-200 leading-relaxed">
+                          {t.conteudo}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* 5. Alertas & Anomalias */}
               <div className="p-5 rounded-2xl border border-white/[0.06] bg-[#181B26] space-y-3">

@@ -61,6 +61,13 @@ export interface ContractDeadline {
   prazoLimiteRenovacao?: string; // Data limite para manifestar cancelamento
 }
 
+export interface ContractTopic {
+  chave: string;
+  titulo: string;
+  conteudo: string;
+  categoria: 'partes' | 'financeiro' | 'prazos' | 'imovel' | 'juridico';
+}
+
 export interface Contract {
   id: string;
   titulo: string;
@@ -76,6 +83,7 @@ export interface Contract {
   prazos: ContractDeadline;
   partes: ContractParty[];
   assinantesETestemunhas: ContractSigner[];
+  topicos?: ContractTopic[];
   
   // Alertas e conformidade:
   anomalias: ContractAnomaly[];

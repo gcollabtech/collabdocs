@@ -7,6 +7,7 @@ import {
   ContractAnomaly, 
   ContractParty, 
   ContractSigner, 
+  ContractTopic,
   ContractValue, 
   ContractDeadline,
   DashboardMetrics 
@@ -24,6 +25,7 @@ interface ContractRow {
   valores_json: string | ContractValue;
   prazos_json: string | ContractDeadline;
   anomalias_json: string | ContractAnomaly[];
+  topicos_json?: string | ContractTopic[] | null;
   dias_para_vencer: number | null;
   nome_arquivo_original: string | null;
   tamanho_arquivo: number | null;
@@ -78,6 +80,7 @@ function mapContractRow(
     renovacaoAutomatica: false
   });
   const anomalias = parseJsonField<ContractAnomaly[]>(row.anomalias_json, []);
+  const topicos = parseJsonField<ContractTopic[]>(row.topicos_json || [], []);
 
   return {
     id: row.id,
@@ -92,6 +95,7 @@ function mapContractRow(
     prazos,
     partes,
     assinantesETestemunhas,
+    topicos: topicos.length > 0 ? topicos : undefined,
     anomalias,
     diasParaVencer: row.dias_para_vencer !== null ? row.dias_para_vencer : undefined,
     nomeArquivoOriginal: row.nome_arquivo_original || undefined,
@@ -234,6 +238,7 @@ export async function saveDbContract(
         valores_json: contract.valores,
         prazos_json: contract.prazos,
         anomalias_json: contract.anomalias || [],
+        topicos_json: contract.topicos || [],
         dias_para_vencer: contract.diasParaVencer !== undefined ? contract.diasParaVencer : null,
         nome_arquivo_original: contract.nomeArquivoOriginal || null,
         tamanho_arquivo: contract.tamanhoArquivo || null,
@@ -334,11 +339,11 @@ export async function saveDbContract(
   const upsertContract = db.prepare(`
     INSERT INTO contracts (
       id, titulo, numero_contrato, tipo, status, resumo, data_contrato, validade,
-      valores_json, prazos_json, anomalias_json, dias_para_vencer,
+      valores_json, prazos_json, anomalias_json, topicos_json, dias_para_vencer,
       nome_arquivo_original, tamanho_arquivo, data_upload, texto_original, created_at, updated_at
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?
     )
     ON CONFLICT(id) DO UPDATE SET
@@ -352,6 +357,7 @@ export async function saveDbContract(
       valores_json = excluded.valores_json,
       prazos_json = excluded.prazos_json,
       anomalias_json = excluded.anomalias_json,
+      topicos_json = excluded.topicos_json,
       dias_para_vencer = excluded.dias_para_vencer,
       nome_arquivo_original = excluded.nome_arquivo_original,
       tamanho_arquivo = excluded.tamanho_arquivo,
@@ -371,6 +377,7 @@ export async function saveDbContract(
     JSON.stringify(contract.valores),
     JSON.stringify(contract.prazos),
     JSON.stringify(contract.anomalias || []),
+    JSON.stringify(contract.topicos || []),
     contract.diasParaVencer !== undefined ? contract.diasParaVencer : null,
     contract.nomeArquivoOriginal || null,
     contract.tamanhoArquivo || null,
