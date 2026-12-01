@@ -1,30 +1,52 @@
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { INITIAL_CONTRACTS } from '@/lib/mockData';
 import { Contract } from '@/types/contract';
 
-const DB_DIR = path.join(process.cwd(), 'data');
-const DB_PATH = path.join(DB_DIR, 'collabdocs.db');
-
-// Garantir que a pasta /data existe
-if (!fs.existsSync(DB_DIR)) {
-  fs.mkdirSync(DB_DIR, { recursive: true });
-}
-
 let dbInstance: DatabaseSync | null = null;
+
+function resolveWritableDbPath(): string {
+  // Em ambientes serverless read-only (ex.: Vercel), usar /tmp
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return path.join(os.tmpdir(), 'collabdocs.db');
+  }
+
+  const localDir = path.join(process.cwd(), 'data');
+  try {
+    if (!fs.existsSync(localDir)) {
+      fs.mkdirSync(localDir, { recursive: true });
+    }
+    fs.accessSync(localDir, fs.constants.W_OK);
+    return path.join(localDir, 'collabdocs.db');
+  } catch {
+    return path.join(os.tmpdir(), 'collabdocs.db');
+  }
+}
 
 export function getDatabase(): DatabaseSync {
   if (dbInstance) {
     return dbInstance;
   }
 
-  const db = new DatabaseSync(DB_PATH);
+  const dbPath = resolveWritableDbPath();
+  let db: DatabaseSync;
+  try {
+    db = new DatabaseSync(dbPath);
+  } catch {
+    // Último recurso se até /tmp estiver indisponível
+    db = new DatabaseSync(':memory:');
+  }
 
   // Habilitar Foreign Keys e WAL (Write-Ahead Logging)
   db.exec('PRAGMA foreign_keys = ON;');
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA synchronous = NORMAL;');
+  try {
+    db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA synchronous = NORMAL;');
+  } catch {
+    // :memory: ou filesystem sem suporte a WAL
+  }
 
   // Inicializar esquema de tabelas
   initializeSchema(db);
