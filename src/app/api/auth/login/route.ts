@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const user = getUserByEmail(cleanEmail);
+    const user = await getUserByEmail(cleanEmail);
 
     if (!user) {
       return NextResponse.json(
@@ -32,8 +32,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Validação de senha
-    if (user.passwordHash !== password.trim()) {
+    if (user.passwordHash !== String(password).trim()) {
       return NextResponse.json(
         { success: false, error: 'Senha incorreta. Verifique suas credenciais.' },
         { status: 401 }
@@ -58,8 +57,7 @@ export async function POST(req: NextRequest) {
       expiresAt
     };
 
-    // Registrar auditoria
-    logAudit({
+    await logAudit({
       userId: user.id,
       userName: user.name,
       userEmail: user.email,

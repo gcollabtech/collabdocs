@@ -1,13 +1,44 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/db';
+import { getSupabaseAdmin, getSupabaseUrl } from '@/lib/supabase/server';
 import path from 'node:path';
 import fs from 'node:fs';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // Garante avaliação dinâmica em cada requisição
+  void req.headers.get('host');
+
   try {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      const [usersRes, contractsRes, partiesRes, signersRes, docsRes, logsRes] = await Promise.all([
+        supabase.from('users').select('*', { count: 'exact', head: true }),
+        supabase.from('contracts').select('*', { count: 'exact', head: true }),
+        supabase.from('contract_parties').select('*', { count: 'exact', head: true }),
+        supabase.from('contract_signers').select('*', { count: 'exact', head: true }),
+        supabase.from('contract_documents').select('*', { count: 'exact', head: true }),
+        supabase.from('audit_logs').select('*', { count: 'exact', head: true })
+      ]);
+
+      return NextResponse.json({
+        success: true,
+        provider: 'supabase',
+        engine: 'Supabase PostgreSQL 17',
+        projectUrl: getSupabaseUrl(),
+        counts: {
+          users: usersRes.count ?? 0,
+          contracts: contractsRes.count ?? 0,
+          contractParties: partiesRes.count ?? 0,
+          contractSigners: signersRes.count ?? 0,
+          documents: docsRes.count ?? 0,
+          auditLogs: logsRes.count ?? 0
+        }
+      });
+    }
+
     const db = getDatabase();
     const dbPath = path.join(process.cwd(), 'data', 'collabdocs.db');
-    
+
     let fileSizeKb = 0;
     if (fs.existsSync(dbPath)) {
       const stats = fs.statSync(dbPath);
@@ -23,7 +54,8 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      engine: 'SQLite 3 (WAL mode)',
+      provider: 'sqlite',
+      engine: 'SQLite 3 (Fallback local — adicione SUPABASE_SECRET_KEY em .env.local)',
       databaseFile: 'data/collabdocs.db',
       fileSizeKb,
       counts: {

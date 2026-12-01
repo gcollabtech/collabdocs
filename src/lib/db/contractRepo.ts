@@ -1,4 +1,5 @@
 import { getDatabase } from './index';
+import { getSupabaseAdmin } from '@/lib/supabase/server';
 import { 
   Contract, 
   ContractType, 
@@ -20,9 +21,9 @@ interface ContractRow {
   resumo: string | null;
   data_contrato: string;
   validade: string;
-  valores_json: string;
-  prazos_json: string;
-  anomalias_json: string;
+  valores_json: string | ContractValue;
+  prazos_json: string | ContractDeadline;
+  anomalias_json: string | ContractAnomaly[];
   dias_para_vencer: number | null;
   nome_arquivo_original: string | null;
   tamanho_arquivo: number | null;
@@ -49,122 +50,34 @@ interface SignerRow {
   documento: string;
   papel: string;
   tipo: string;
-  assinado: number;
+  assinado: number | boolean;
   data_assinatura: string | null;
 }
 
-export function getAllContracts(): Contract[] {
-  const db = getDatabase();
-
-  const contractsQuery = db.prepare('SELECT * FROM contracts ORDER BY updated_at DESC');
-  const contractRows = contractsQuery.all() as unknown as ContractRow[];
-
-  if (contractRows.length === 0) {
-    return [];
+function parseJsonField<T>(value: string | T, fallback: T): T {
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return fallback;
+    }
   }
-
-  const partiesQuery = db.prepare('SELECT * FROM contract_parties');
-  const partyRows = partiesQuery.all() as unknown as PartyRow[];
-
-  const signersQuery = db.prepare('SELECT * FROM contract_signers');
-  const signerRows = signersQuery.all() as unknown as SignerRow[];
-
-  // Mapear partes por contract_id
-  const partiesMap = new Map<string, ContractParty[]>();
-  for (const p of partyRows) {
-    const list = partiesMap.get(p.contract_id) || [];
-    list.push({
-      id: p.id,
-      nome: p.nome,
-      tipoPapel: p.tipo_papel as ContractParty['tipoPapel'],
-      documento: p.documento,
-      email: p.email || undefined,
-      representanteLegal: p.representante_legal || undefined
-    });
-    partiesMap.set(p.contract_id, list);
-  }
-
-  // Mapear assinantes e testemunhas por contract_id
-  const signersMap = new Map<string, ContractSigner[]>();
-  for (const s of signerRows) {
-    const list = signersMap.get(s.contract_id) || [];
-    list.push({
-      id: s.id,
-      nome: s.nome,
-      documento: s.documento,
-      papel: s.papel,
-      tipo: s.tipo as 'assinante_legal' | 'testemunha',
-      assinado: s.assinado === 1,
-      dataAssinatura: s.data_assinatura || undefined
-    });
-    signersMap.set(s.contract_id, list);
-  }
-
-  return contractRows.map(row => {
-    let valores: ContractValue = { moeda: 'BRL' };
-    try { valores = JSON.parse(row.valores_json); } catch {}
-
-    let prazos: ContractDeadline = {
-      dataContrato: row.data_contrato,
-      dataInicio: row.data_contrato,
-      prazoDeterminado: false,
-      renovacaoAutomatica: false
-    };
-    try { prazos = JSON.parse(row.prazos_json); } catch {}
-
-    let anomalias: ContractAnomaly[] = [];
-    try { anomalias = JSON.parse(row.anomalias_json); } catch {}
-
-    const contract: Contract = {
-      id: row.id,
-      titulo: row.titulo,
-      numeroContrato: row.numero_contrato || undefined,
-      tipo: row.tipo as ContractType,
-      status: row.status as ContractStatus,
-      resumo: row.resumo || undefined,
-      dataContrato: row.data_contrato,
-      validade: row.validade,
-      valores,
-      prazos,
-      partes: partiesMap.get(row.id) || [],
-      assinantesETestemunhas: signersMap.get(row.id) || [],
-      anomalias,
-      diasParaVencer: row.dias_para_vencer !== null ? row.dias_para_vencer : undefined,
-      nomeArquivoOriginal: row.nome_arquivo_original || undefined,
-      tamanhoArquivo: row.tamanho_arquivo || undefined,
-      dataUpload: row.data_upload,
-      textoOriginal: row.texto_original || undefined
-    };
-
-    return contract;
-  });
+  return value ?? fallback;
 }
 
-export function getContractById(id: string): Contract | null {
-  const db = getDatabase();
-  const stmt = db.prepare('SELECT * FROM contracts WHERE id = ?');
-  const row = stmt.get(id) as unknown as ContractRow | undefined;
-  if (!row) return null;
-
-  const partiesQuery = db.prepare('SELECT * FROM contract_parties WHERE contract_id = ?');
-  const partyRows = partiesQuery.all(id) as unknown as PartyRow[];
-
-  const signersQuery = db.prepare('SELECT * FROM contract_signers WHERE contract_id = ?');
-  const signerRows = signersQuery.all(id) as unknown as SignerRow[];
-
-  let valores: ContractValue = { moeda: 'BRL' };
-  try { valores = JSON.parse(row.valores_json); } catch {}
-
-  let prazos: ContractDeadline = {
+function mapContractRow(
+  row: ContractRow,
+  partes: ContractParty[],
+  assinantesETestemunhas: ContractSigner[]
+): Contract {
+  const valores = parseJsonField<ContractValue>(row.valores_json, { moeda: 'BRL' });
+  const prazos = parseJsonField<ContractDeadline>(row.prazos_json, {
     dataContrato: row.data_contrato,
     dataInicio: row.data_contrato,
     prazoDeterminado: false,
     renovacaoAutomatica: false
-  };
-  try { prazos = JSON.parse(row.prazos_json); } catch {}
-
-  let anomalias: ContractAnomaly[] = [];
-  try { anomalias = JSON.parse(row.anomalias_json); } catch {}
+  });
+  const anomalias = parseJsonField<ContractAnomaly[]>(row.anomalias_json, []);
 
   return {
     id: row.id,
@@ -177,23 +90,8 @@ export function getContractById(id: string): Contract | null {
     validade: row.validade,
     valores,
     prazos,
-    partes: partyRows.map(p => ({
-      id: p.id,
-      nome: p.nome,
-      tipoPapel: p.tipo_papel as ContractParty['tipoPapel'],
-      documento: p.documento,
-      email: p.email || undefined,
-      representanteLegal: p.representante_legal || undefined
-    })),
-    assinantesETestemunhas: signerRows.map(s => ({
-      id: s.id,
-      nome: s.nome,
-      documento: s.documento,
-      papel: s.papel,
-      tipo: s.tipo as 'assinante_legal' | 'testemunha',
-      assinado: s.assinado === 1,
-      dataAssinatura: s.data_assinatura || undefined
-    })),
+    partes,
+    assinantesETestemunhas,
     anomalias,
     diasParaVencer: row.dias_para_vencer !== null ? row.dias_para_vencer : undefined,
     nomeArquivoOriginal: row.nome_arquivo_original || undefined,
@@ -203,15 +101,231 @@ export function getContractById(id: string): Contract | null {
   };
 }
 
-export function saveDbContract(
+function mapPartyRow(p: PartyRow): ContractParty {
+  return {
+    id: p.id,
+    nome: p.nome,
+    tipoPapel: p.tipo_papel as ContractParty['tipoPapel'],
+    documento: p.documento,
+    email: p.email || undefined,
+    representanteLegal: p.representante_legal || undefined
+  };
+}
+
+function mapSignerRow(s: SignerRow): ContractSigner {
+  return {
+    id: s.id,
+    nome: s.nome,
+    documento: s.documento,
+    papel: s.papel,
+    tipo: s.tipo as 'assinante_legal' | 'testemunha',
+    assinado: Boolean(s.assinado),
+    dataAssinatura: s.data_assinatura || undefined
+  };
+}
+
+export async function getAllContracts(): Promise<Contract[]> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const [contractsRes, partiesRes, signersRes] = await Promise.all([
+      supabase.from('contracts').select('*').order('updated_at', { ascending: false }),
+      supabase.from('contract_parties').select('*'),
+      supabase.from('contract_signers').select('*')
+    ]);
+
+    if (contractsRes.error) throw new Error(`Supabase contracts: ${contractsRes.error.message}`);
+    if (partiesRes.error) throw new Error(`Supabase parties: ${partiesRes.error.message}`);
+    if (signersRes.error) throw new Error(`Supabase signers: ${signersRes.error.message}`);
+
+    const contractRows = (contractsRes.data || []) as ContractRow[];
+    if (contractRows.length === 0) return [];
+
+    const partiesMap = new Map<string, ContractParty[]>();
+    for (const p of (partiesRes.data || []) as PartyRow[]) {
+      const list = partiesMap.get(p.contract_id) || [];
+      list.push(mapPartyRow(p));
+      partiesMap.set(p.contract_id, list);
+    }
+
+    const signersMap = new Map<string, ContractSigner[]>();
+    for (const s of (signersRes.data || []) as SignerRow[]) {
+      const list = signersMap.get(s.contract_id) || [];
+      list.push(mapSignerRow(s));
+      signersMap.set(s.contract_id, list);
+    }
+
+    return contractRows.map(row =>
+      mapContractRow(row, partiesMap.get(row.id) || [], signersMap.get(row.id) || [])
+    );
+  }
+
+  const db = getDatabase();
+  const contractRows = db.prepare('SELECT * FROM contracts ORDER BY updated_at DESC').all() as unknown as ContractRow[];
+  if (contractRows.length === 0) return [];
+
+  const partyRows = db.prepare('SELECT * FROM contract_parties').all() as unknown as PartyRow[];
+  const signerRows = db.prepare('SELECT * FROM contract_signers').all() as unknown as SignerRow[];
+
+  const partiesMap = new Map<string, ContractParty[]>();
+  for (const p of partyRows) {
+    const list = partiesMap.get(p.contract_id) || [];
+    list.push(mapPartyRow(p));
+    partiesMap.set(p.contract_id, list);
+  }
+
+  const signersMap = new Map<string, ContractSigner[]>();
+  for (const s of signerRows) {
+    const list = signersMap.get(s.contract_id) || [];
+    list.push(mapSignerRow(s));
+    signersMap.set(s.contract_id, list);
+  }
+
+  return contractRows.map(row =>
+    mapContractRow(row, partiesMap.get(row.id) || [], signersMap.get(row.id) || [])
+  );
+}
+
+export async function getContractById(id: string): Promise<Contract | null> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const [contractRes, partiesRes, signersRes] = await Promise.all([
+      supabase.from('contracts').select('*').eq('id', id).maybeSingle(),
+      supabase.from('contract_parties').select('*').eq('contract_id', id),
+      supabase.from('contract_signers').select('*').eq('contract_id', id)
+    ]);
+
+    if (contractRes.error) throw new Error(`Supabase contract: ${contractRes.error.message}`);
+    if (!contractRes.data) return null;
+
+    const partes = ((partiesRes.data || []) as PartyRow[]).map(mapPartyRow);
+    const signers = ((signersRes.data || []) as SignerRow[]).map(mapSignerRow);
+
+    return mapContractRow(contractRes.data as ContractRow, partes, signers);
+  }
+
+  const db = getDatabase();
+  const row = db.prepare('SELECT * FROM contracts WHERE id = ?').get(id) as unknown as ContractRow | undefined;
+  if (!row) return null;
+
+  const partyRows = db.prepare('SELECT * FROM contract_parties WHERE contract_id = ?').all(id) as unknown as PartyRow[];
+  const signerRows = db.prepare('SELECT * FROM contract_signers WHERE contract_id = ?').all(id) as unknown as SignerRow[];
+
+  return mapContractRow(row, partyRows.map(mapPartyRow), signerRows.map(mapSignerRow));
+}
+
+export async function saveDbContract(
   contract: Contract,
   documentPayload?: { textoExtraido?: string; arquivoBase64?: string; mimetype?: string }
-): Contract {
-  const db = getDatabase();
+): Promise<Contract> {
   const now = new Date().toISOString();
+  const supabase = getSupabaseAdmin();
 
-  // Limpar partes e assinantes anteriores se for atualização
-  const existing = getContractById(contract.id);
+  if (supabase) {
+    const { error: upsertErr } = await supabase.from('contracts').upsert(
+      {
+        id: contract.id,
+        titulo: contract.titulo,
+        numero_contrato: contract.numeroContrato || null,
+        tipo: contract.tipo,
+        status: contract.status,
+        resumo: contract.resumo || null,
+        data_contrato: contract.dataContrato,
+        validade: contract.validade,
+        valores_json: contract.valores,
+        prazos_json: contract.prazos,
+        anomalias_json: contract.anomalias || [],
+        dias_para_vencer: contract.diasParaVencer !== undefined ? contract.diasParaVencer : null,
+        nome_arquivo_original: contract.nomeArquivoOriginal || null,
+        tamanho_arquivo: contract.tamanhoArquivo || null,
+        data_upload: contract.dataUpload || now,
+        texto_original: contract.textoOriginal || null,
+        updated_at: now
+      },
+      { onConflict: 'id' }
+    );
+
+    if (upsertErr) {
+      throw new Error(`Supabase upsert contract: ${upsertErr.message}`);
+    }
+
+    // Substituir partes
+    await supabase.from('contract_parties').delete().eq('contract_id', contract.id);
+    if (contract.partes && contract.partes.length > 0) {
+      const partyRecords = contract.partes.map((p, idx) => ({
+        id: p.id || `${contract.id}-p${idx + 1}`,
+        contract_id: contract.id,
+        nome: p.nome,
+        tipo_papel: p.tipoPapel,
+        documento: p.documento,
+        email: p.email || null,
+        representante_legal: p.representanteLegal || null
+      }));
+      const { error: pErr } = await supabase.from('contract_parties').insert(partyRecords);
+      if (pErr) throw new Error(`Supabase insert parties: ${pErr.message}`);
+    }
+
+    // Substituir assinantes e testemunhas
+    await supabase.from('contract_signers').delete().eq('contract_id', contract.id);
+    if (contract.assinantesETestemunhas && contract.assinantesETestemunhas.length > 0) {
+      const signerRecords = contract.assinantesETestemunhas.map((s, idx) => ({
+        id: s.id || `${contract.id}-s${idx + 1}`,
+        contract_id: contract.id,
+        nome: s.nome,
+        documento: s.documento,
+        papel: s.papel,
+        tipo: s.tipo,
+        assinado: Boolean(s.assinado),
+        data_assinatura: s.dataAssinatura || null
+      }));
+      const { error: sErr } = await supabase.from('contract_signers').insert(signerRecords);
+      if (sErr) throw new Error(`Supabase insert signers: ${sErr.message}`);
+    }
+
+    // Salvar documento físico no bucket privado 'contract-files' + tabela contract_documents
+    if (documentPayload && contract.nomeArquivoOriginal) {
+      let storagePath: string | null = null;
+      if (documentPayload.arquivoBase64) {
+        try {
+          const buffer = Buffer.from(documentPayload.arquivoBase64, 'base64');
+          const safeFileName = contract.nomeArquivoOriginal.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const targetPath = `${contract.id}/${safeFileName}`;
+          const { error: uploadErr } = await supabase.storage
+            .from('contract-files')
+            .upload(targetPath, buffer, {
+              contentType: documentPayload.mimetype || 'application/octet-stream',
+              upsert: true
+            });
+          if (!uploadErr) {
+            storagePath = targetPath;
+          }
+        } catch (err) {
+          console.warn('Falha ao subir arquivo no Supabase Storage:', err);
+        }
+      }
+
+      const { error: dErr } = await supabase.from('contract_documents').upsert(
+        {
+          id: `doc-${contract.id}`,
+          contract_id: contract.id,
+          nome_arquivo: contract.nomeArquivoOriginal,
+          tamanho_bytes: contract.tamanhoArquivo || 0,
+          mimetype: documentPayload.mimetype || 'application/octet-stream',
+          storage_path: storagePath,
+          texto_extraido: documentPayload.textoExtraido || contract.textoOriginal || null,
+          arquivo_base64: storagePath ? null : documentPayload.arquivoBase64 || null,
+          criado_em: now
+        },
+        { onConflict: 'id' }
+      );
+      if (dErr) console.warn('Aviso ao salvar metadados de documento:', dErr.message);
+    }
+
+    return (await getContractById(contract.id)) || contract;
+  }
+
+  // Fallback SQLite local
+  const db = getDatabase();
+  const existing = await getContractById(contract.id);
   if (existing) {
     db.prepare('DELETE FROM contract_parties WHERE contract_id = ?').run(contract.id);
     db.prepare('DELETE FROM contract_signers WHERE contract_id = ?').run(contract.id);
@@ -266,7 +380,6 @@ export function saveDbContract(
     now
   );
 
-  // Inserir partes
   if (contract.partes && contract.partes.length > 0) {
     const insertParty = db.prepare(`
       INSERT INTO contract_parties (id, contract_id, nome, tipo_papel, documento, email, representante_legal)
@@ -288,7 +401,6 @@ export function saveDbContract(
     }
   }
 
-  // Inserir assinantes e testemunhas
   if (contract.assinantesETestemunhas && contract.assinantesETestemunhas.length > 0) {
     const insertSigner = db.prepare(`
       INSERT INTO contract_signers (id, contract_id, nome, documento, papel, tipo, assinado, data_assinatura)
@@ -311,7 +423,6 @@ export function saveDbContract(
     }
   }
 
-  // Documento físico / OCR
   if (documentPayload && contract.nomeArquivoOriginal) {
     const docId = `doc-${contract.id}`;
     const insertDoc = db.prepare(`
@@ -336,25 +447,46 @@ export function saveDbContract(
     );
   }
 
-  return getContractById(contract.id) || contract;
+  return (await getContractById(contract.id)) || contract;
 }
 
-export function deleteDbContract(id: string): boolean {
+export async function deleteDbContract(id: string): Promise<boolean> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error } = await supabase.from('contracts').delete().eq('id', id);
+    if (error) {
+      throw new Error(`Supabase delete contract: ${error.message}`);
+    }
+    return true;
+  }
+
   const db = getDatabase();
   const stmt = db.prepare('DELETE FROM contracts WHERE id = ?');
   const result = stmt.run(id);
   return result.changes > 0;
 }
 
-export function getContractDocument(contractId: string) {
+export async function getContractDocument(contractId: string) {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('contract_documents')
+      .select('*')
+      .eq('contract_id', contractId)
+      .maybeSingle();
+
+    if (error) throw new Error(`Supabase document: ${error.message}`);
+    return data;
+  }
+
   const db = getDatabase();
   const stmt = db.prepare('SELECT * FROM contract_documents WHERE contract_id = ?');
   return stmt.get(contractId);
 }
 
-export function computeDbMetrics(): DashboardMetrics {
-  const contracts = getAllContracts();
-  
+export async function computeDbMetrics(): Promise<DashboardMetrics> {
+  const contracts = await getAllContracts();
+
   const totalContratos = contracts.length;
   const contratosVigentes = contracts.filter(c => c.status === 'vigente').length;
   const proximosVencimento30Dias = contracts.filter(c => c.status === 'proximo_vencimento').length;
@@ -370,13 +502,11 @@ export function computeDbMetrics(): DashboardMetrics {
     tipoCounts[c.tipo] = (tipoCounts[c.tipo] || 0) + 1;
   }
 
-  const distribuicaoPorTipo = Object.entries(tipoCounts).map(([tipo, count]) => {
-    return {
-      tipo: tipo as ContractType,
-      label: tipo.replace(/_/g, ' ').toUpperCase(),
-      count
-    };
-  });
+  const distribuicaoPorTipo = Object.entries(tipoCounts).map(([tipo, count]) => ({
+    tipo: tipo as ContractType,
+    label: tipo.replace(/_/g, ' ').toUpperCase(),
+    count
+  }));
 
   return {
     totalContratos,

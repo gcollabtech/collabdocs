@@ -7,7 +7,7 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const doc = getContractDocument(id);
+    const doc = await getContractDocument(id);
 
     if (!doc) {
       return NextResponse.json({ success: false, error: 'Documento não encontrado para este contrato.' }, { status: 404 });

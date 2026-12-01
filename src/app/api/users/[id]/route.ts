@@ -10,7 +10,7 @@ export async function PUT(
     const { id } = await context.params;
     const body = await req.json();
 
-    const result = updateDbUser(id, {
+    const result = await updateDbUser(id, {
       name: body.name,
       email: body.email,
       role: body.role,
@@ -22,7 +22,7 @@ export async function PUT(
       return NextResponse.json(result, { status: 400 });
     }
 
-    logAudit({
+    await logAudit({
       userName: body.name,
       userEmail: body.email,
       acao: 'UPDATE_USER',
@@ -46,14 +46,14 @@ export async function DELETE(
     const { id } = await context.params;
     const currentLoggedUserId = req.nextUrl.searchParams.get('currentUserId') || undefined;
 
-    const userToDelete = getUserById(id);
-    const result = deleteDbUser(id, currentLoggedUserId);
+    const userToDelete = await getUserById(id);
+    const result = await deleteDbUser(id, currentLoggedUserId);
 
     if (!result.success) {
       return NextResponse.json(result, { status: 400 });
     }
 
-    logAudit({
+    await logAudit({
       userName: userToDelete?.name,
       userEmail: userToDelete?.email,
       acao: 'DELETE_USER',

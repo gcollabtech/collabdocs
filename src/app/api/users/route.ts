@@ -4,8 +4,7 @@ import { logAudit } from '@/lib/db/auditRepo';
 
 export async function GET() {
   try {
-    const users = getAllUsers();
-    // Remover passwordHash dos dados retornados para a UI
+    const users = await getAllUsers();
     const sanitized = users.map(({ passwordHash, ...rest }) => rest);
     return NextResponse.json({ success: true, users: sanitized });
   } catch (err: unknown) {
@@ -17,7 +16,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const result = createDbUser({
+    const result = await createDbUser({
       name: body.name,
       email: body.email,
       role: body.role,
@@ -29,7 +28,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(result, { status: 400 });
     }
 
-    logAudit({
+    await logAudit({
       userName: body.name,
       userEmail: body.email,
       acao: 'CREATE_USER',

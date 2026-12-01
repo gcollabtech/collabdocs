@@ -39,6 +39,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const { isDark, toggleTheme } = useTheme();
   const meta = NAV_TITLES[currentNav] || NAV_TITLES.dashboard;
   const [todayFormatted, setTodayFormatted] = React.useState<string>('Novembro de 2026');
+  const [dbInfo, setDbInfo] = React.useState<{ provider: string; engine: string }>({
+    provider: 'supabase',
+    engine: 'Verificando conexão...'
+  });
 
   React.useEffect(() => {
     try {
@@ -52,6 +56,20 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     } catch {
       // ignore
     }
+
+    fetch('/api/db/stats')
+      .then(res => res.json())
+      .then(data => {
+        if (data?.success) {
+          setDbInfo({
+            provider: data.provider || 'sqlite',
+            engine: data.engine || 'Banco de dados ativo'
+          });
+        }
+      })
+      .catch(() => {
+        setDbInfo({ provider: 'sqlite', engine: 'SQLite local' });
+      });
   }, []);
 
   return (
@@ -97,7 +115,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
         {/* Database Status Pill */}
         <div 
-          title="Banco de dados SQLite WAL ativo e sincronizado"
+          title={dbInfo.engine}
           className={`hidden md:flex items-center gap-2 text-[11px] font-bold px-3 py-2 rounded-xl border transition-colors ${
             isDark 
               ? 'text-slate-300 bg-[#12141D] border-white/[0.06]' 
@@ -107,8 +125,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <Database className="w-3.5 h-3.5 text-[#FE5301]" />
           <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>BD:</span>
           <span className={`flex items-center gap-1.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            SQLite
+            <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+              dbInfo.provider === 'supabase' ? 'bg-emerald-500' : 'bg-amber-400'
+            }`} />
+            {dbInfo.provider === 'supabase' ? 'Supabase' : 'SQLite'}
           </span>
         </div>
 

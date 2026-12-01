@@ -1,36 +1,29 @@
 import { getDatabase } from './index';
+import { getSupabaseAdmin } from '@/lib/supabase/server';
 import { User, UserRecord, UserRole } from '@/types/auth';
 
-export function getAllUsers(): UserRecord[] {
-  const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
-    FROM users
-    ORDER BY created_at DESC
-  `);
-  return stmt.all() as unknown as UserRecord[];
+interface SupabaseUserRow {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  avatar_initials: string;
+  status: string;
+  password_hash: string;
+  created_at: string;
 }
 
-export function getUserById(id: string): UserRecord | null {
-  const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
-    FROM users
-    WHERE id = ?
-  `);
-  const user = stmt.get(id);
-  return user ? (user as unknown as UserRecord) : null;
-}
-
-export function getUserByEmail(email: string): UserRecord | null {
-  const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
-    FROM users
-    WHERE LOWER(email) = LOWER(?)
-  `);
-  const user = stmt.get(email.trim());
-  return user ? (user as unknown as UserRecord) : null;
+function mapSupabaseUser(row: SupabaseUserRow): UserRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role as UserRole,
+    avatarInitials: row.avatar_initials,
+    status: (row.status as 'ativo' | 'inativo') || 'ativo',
+    passwordHash: row.password_hash,
+    createdAt: row.created_at ? row.created_at.split('T')[0] || row.created_at : ''
+  };
 }
 
 export function generateInitials(name: string): string {
@@ -42,17 +35,90 @@ export function generateInitials(name: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
-export function createDbUser(data: {
+export async function getAllUsers(): Promise<UserRecord[]> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, role, avatar_initials, status, password_hash, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`Supabase getAllUsers: ${error.message}`);
+    }
+    return (data as SupabaseUserRow[] | null || []).map(mapSupabaseUser);
+  }
+
+  const db = getDatabase();
+  const stmt = db.prepare(`
+    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
+    FROM users
+    ORDER BY created_at DESC
+  `);
+  return stmt.all() as unknown as UserRecord[];
+}
+
+export async function getUserById(id: string): Promise<UserRecord | null> {
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, role, avatar_initials, status, password_hash, created_at')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Supabase getUserById: ${error.message}`);
+    }
+    return data ? mapSupabaseUser(data as SupabaseUserRow) : null;
+  }
+
+  const db = getDatabase();
+  const stmt = db.prepare(`
+    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
+    FROM users
+    WHERE id = ?
+  `);
+  const user = stmt.get(id);
+  return user ? (user as unknown as UserRecord) : null;
+}
+
+export async function getUserByEmail(email: string): Promise<UserRecord | null> {
+  const cleanEmail = email.trim().toLowerCase();
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, role, avatar_initials, status, password_hash, created_at')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Supabase getUserByEmail: ${error.message}`);
+    }
+    return data ? mapSupabaseUser(data as SupabaseUserRow) : null;
+  }
+
+  const db = getDatabase();
+  const stmt = db.prepare(`
+    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
+    FROM users
+    WHERE LOWER(email) = LOWER(?)
+  `);
+  const user = stmt.get(cleanEmail);
+  return user ? (user as unknown as UserRecord) : null;
+}
+
+export async function createDbUser(data: {
   name: string;
   email: string;
   role: UserRole;
   password: string;
   status?: 'ativo' | 'inativo';
-}): { success: boolean; user?: User; error?: string } {
+}): Promise<{ success: boolean; user?: User; error?: string }> {
   const cleanEmail = data.email.trim().toLowerCase();
 
-  // Validação de e-mail existente
-  const existing = getUserByEmail(cleanEmail);
+  const existing = await getUserByEmail(cleanEmail);
   if (existing) {
     return { success: false, error: 'Já existe um usuário cadastrado com este e-mail.' };
   }
@@ -65,12 +131,44 @@ export function createDbUser(data: {
     return { success: false, error: 'A senha deve conter no mínimo 4 caracteres.' };
   }
 
-  const db = getDatabase();
   const id = `usr-${Date.now()}`;
   const avatarInitials = generateInitials(data.name);
   const status = data.status || 'ativo';
   const now = new Date().toISOString();
 
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error } = await supabase.from('users').insert({
+      id,
+      name: data.name.trim(),
+      email: cleanEmail,
+      role: data.role,
+      avatar_initials: avatarInitials,
+      status,
+      password_hash: data.password,
+      created_at: now,
+      updated_at: now
+    });
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      user: {
+        id,
+        name: data.name.trim(),
+        email: cleanEmail,
+        role: data.role,
+        avatarInitials,
+        status,
+        createdAt: now.split('T')[0] || now
+      }
+    };
+  }
+
+  const db = getDatabase();
   const stmt = db.prepare(`
     INSERT INTO users (id, name, email, role, avatar_initials, status, password_hash, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -78,7 +176,7 @@ export function createDbUser(data: {
 
   try {
     stmt.run(id, data.name.trim(), cleanEmail, data.role, avatarInitials, status, data.password, now, now);
-    
+
     return {
       success: true,
       user: {
@@ -97,7 +195,7 @@ export function createDbUser(data: {
   }
 }
 
-export function updateDbUser(
+export async function updateDbUser(
   userId: string,
   data: {
     name: string;
@@ -106,15 +204,14 @@ export function updateDbUser(
     password?: string;
     status?: 'ativo' | 'inativo';
   }
-): { success: boolean; user?: User; error?: string } {
-  const db = getDatabase();
-  const existing = getUserById(userId);
+): Promise<{ success: boolean; user?: User; error?: string }> {
+  const existing = await getUserById(userId);
   if (!existing) {
     return { success: false, error: 'Usuário não encontrado.' };
   }
 
   const cleanEmail = data.email.trim().toLowerCase();
-  const emailOwner = getUserByEmail(cleanEmail);
+  const emailOwner = await getUserByEmail(cleanEmail);
   if (emailOwner && emailOwner.id !== userId) {
     return { success: false, error: 'Este e-mail já pertence a outro usuário.' };
   }
@@ -124,6 +221,40 @@ export function updateDbUser(
   const newPassword = data.password && data.password.trim().length > 0 ? data.password.trim() : existing.passwordHash;
   const now = new Date().toISOString();
 
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error } = await supabase
+      .from('users')
+      .update({
+        name: data.name.trim(),
+        email: cleanEmail,
+        role: data.role,
+        avatar_initials: avatarInitials,
+        status,
+        password_hash: newPassword,
+        updated_at: now
+      })
+      .eq('id', userId);
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      user: {
+        id: userId,
+        name: data.name.trim(),
+        email: cleanEmail,
+        role: data.role,
+        avatarInitials,
+        status,
+        createdAt: existing.createdAt
+      }
+    };
+  }
+
+  const db = getDatabase();
   const stmt = db.prepare(`
     UPDATE users 
     SET name = ?, email = ?, role = ?, avatar_initials = ?, status = ?, password_hash = ?, updated_at = ?
@@ -151,8 +282,11 @@ export function updateDbUser(
   }
 }
 
-export function deleteDbUser(userId: string, currentLoggedUserId?: string): { success: boolean; error?: string } {
-  const existing = getUserById(userId);
+export async function deleteDbUser(
+  userId: string,
+  currentLoggedUserId?: string
+): Promise<{ success: boolean; error?: string }> {
+  const existing = await getUserById(userId);
   if (!existing) {
     return { success: false, error: 'Usuário não encontrado.' };
   }
@@ -163,6 +297,15 @@ export function deleteDbUser(userId: string, currentLoggedUserId?: string): { su
 
   if (existing.email.toLowerCase() === 'admin@collab.com.br') {
     return { success: false, error: 'O administrador principal do sistema não pode ser removido.' };
+  }
+
+  const supabase = getSupabaseAdmin();
+  if (supabase) {
+    const { error } = await supabase.from('users').delete().eq('id', userId);
+    if (error) {
+      return { success: false, error: error.message };
+    }
+    return { success: true };
   }
 
   const db = getDatabase();

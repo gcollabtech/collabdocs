@@ -9,7 +9,7 @@ export async function GET(
 ) {
   try {
     const { id } = await context.params;
-    const contract = getContractById(id);
+    const contract = await getContractById(id);
 
     if (!contract) {
       return NextResponse.json({ success: false, error: 'Contrato não encontrado.' }, { status: 404 });
@@ -31,9 +31,9 @@ export async function PUT(
     const body = await req.json();
     const contract: Contract = { ...(body.contract || body), id };
 
-    const updated = saveDbContract(contract, body.documentPayload);
+    const updated = await saveDbContract(contract, body.documentPayload);
 
-    logAudit({
+    await logAudit({
       acao: 'UPDATE_CONTRACT',
       entidade: 'contracts',
       entidadeId: id,
@@ -53,16 +53,16 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const existing = getContractById(id);
+    const existing = await getContractById(id);
 
     if (!existing) {
       return NextResponse.json({ success: false, error: 'Contrato não encontrado.' }, { status: 404 });
     }
 
-    const success = deleteDbContract(id);
+    const success = await deleteDbContract(id);
 
     if (success) {
-      logAudit({
+      await logAudit({
         acao: 'DELETE_CONTRACT',
         entidade: 'contracts',
         entidadeId: id,

@@ -5,8 +5,8 @@ import { Contract } from '@/types/contract';
 
 export async function GET() {
   try {
-    const contracts = getAllContracts();
-    const metrics = computeDbMetrics();
+    const contracts = await getAllContracts();
+    const metrics = await computeDbMetrics();
     return NextResponse.json({ success: true, contracts, metrics });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao listar contratos do banco';
@@ -27,9 +27,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const saved = saveDbContract(contract, documentPayload);
+    const saved = await saveDbContract(contract, documentPayload);
 
-    logAudit({
+    await logAudit({
       acao: 'CREATE_CONTRACT',
       entidade: 'contracts',
       entidadeId: saved.id,
