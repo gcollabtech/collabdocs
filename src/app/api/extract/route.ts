@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractContractFromText } from '@/lib/contractExtractor';
 import { extractTextFromPdf } from '@/lib/pdfHelper';
+import { getAllCompanies } from '@/lib/db/companyRepo';
+import { matchCompanyForContract } from '@/lib/companyMatcher';
+import { getCompanyDisplayName } from '@/types/company';
 import mammoth from 'mammoth';
 
 export async function POST(req: NextRequest) {
@@ -52,6 +55,21 @@ export async function POST(req: NextRequest) {
 
     // Processamento e extração inteligente dos itens variáveis
     const extractedData = extractContractFromText(textContent, fileName);
+
+    // Previsão automática da Empresa / Filial cadastrada no banco
+    try {
+      const companies = await getAllCompanies();
+      const match = matchCompanyForContract(extractedData, companies);
+      if (match) {
+        extractedData.companyId = match.company.id;
+        extractedData.companyName = getCompanyDisplayName(match.company);
+        extractedData.companyCnpj = match.company.cnpj;
+        extractedData.companyMatchConfidence = match.confidence;
+        extractedData.companyMatchReason = match.reason;
+      }
+    } catch (companyErr) {
+      console.warn('Aviso ao cruzar contrato com empresas cadastradas:', companyErr);
+    }
 
     return NextResponse.json({
       success: true,

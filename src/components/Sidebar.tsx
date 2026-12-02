@@ -2,12 +2,14 @@
 
 import React from 'react';
 import { User, isUserAdmin } from '@/types/auth';
+import { canAccessNavCategory, canImportContracts } from '@/lib/accessControl';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
   LayoutDashboard, 
   FileText, 
   Users, 
   Building, 
+  Building2,
   Clock, 
   Briefcase, 
   AlertTriangle, 
@@ -30,6 +32,7 @@ export type NavItemKey =
   | 'vencendo'
   | 'anomalias'
   | 'vencidos'
+  | 'empresas'
   | 'usuarios';
 
 interface SidebarProps {
@@ -103,15 +106,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* 2. Primary CTA Button (Collab Orange) */}
-      <div className={`p-4 border-b ${isDark ? 'border-white/[0.04]' : 'border-slate-100'}`}>
-        <button
-          onClick={onOpenUpload}
-          className="w-full flex items-center justify-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black py-3 px-4 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
-        >
-          <PlusCircle className="w-4 h-4 text-white" strokeWidth={2.5} />
-          <span>Importar Novo Contrato</span>
-        </button>
-      </div>
+      {canImportContracts(currentUser) && (
+        <div className={`p-4 border-b ${isDark ? 'border-white/[0.04]' : 'border-slate-100'}`}>
+          <button
+            onClick={onOpenUpload}
+            className="w-full flex items-center justify-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black py-3 px-4 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
+          >
+            <PlusCircle className="w-4 h-4 text-white" strokeWidth={2.5} />
+            <span>Importar Novo Contrato</span>
+          </button>
+        </div>
+      )}
 
       {/* 3. Navigation Links (Scrollable) */}
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
@@ -159,48 +164,56 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </button>
 
             {/* Trabalho CLT / PJ */}
-            <button
-              onClick={() => onSelectNav('trabalho')}
-              className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'trabalho')}`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Users className="w-4 h-4" />
-                <span>Trabalho (CLT &amp; PJ)</span>
-              </div>
-            </button>
+            {canAccessNavCategory(currentUser, 'trabalho') && (
+              <button
+                onClick={() => onSelectNav('trabalho')}
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'trabalho')}`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Users className="w-4 h-4" />
+                  <span>Trabalho (CLT &amp; PJ)</span>
+                </div>
+              </button>
+            )}
 
             {/* Aluguéis */}
-            <button
-              onClick={() => onSelectNav('aluguel')}
-              className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'aluguel')}`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Building className="w-4 h-4" />
-                <span>Locações &amp; Imóveis</span>
-              </div>
-            </button>
+            {canAccessNavCategory(currentUser, 'aluguel') && (
+              <button
+                onClick={() => onSelectNav('aluguel')}
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'aluguel')}`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Building className="w-4 h-4" />
+                  <span>Locações &amp; Imóveis</span>
+                </div>
+              </button>
+            )}
 
             {/* Temporários */}
-            <button
-              onClick={() => onSelectNav('temporario')}
-              className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'temporario')}`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Clock className="w-4 h-4" />
-                <span>Trabalho Temporário</span>
-              </div>
-            </button>
+            {canAccessNavCategory(currentUser, 'temporario') && (
+              <button
+                onClick={() => onSelectNav('temporario')}
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'temporario')}`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Clock className="w-4 h-4" />
+                  <span>Trabalho Temporário</span>
+                </div>
+              </button>
+            )}
 
             {/* Serviços e Outros */}
-            <button
-              onClick={() => onSelectNav('servicos')}
-              className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'servicos')}`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Briefcase className="w-4 h-4" />
-                <span>Prestação de Serviços</span>
-              </div>
-            </button>
+            {canAccessNavCategory(currentUser, 'servicos') && (
+              <button
+                onClick={() => onSelectNav('servicos')}
+                className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'servicos')}`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Briefcase className="w-4 h-4" />
+                  <span>Prestação de Serviços</span>
+                </div>
+              </button>
+            )}
           </div>
         </div>
 
@@ -279,6 +292,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               Administração
             </span>
             <div className="space-y-1">
+              <button
+                onClick={() => onSelectNav('empresas')}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'empresas')}`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Building2 className={`w-4 h-4 ${currentNav === 'empresas' ? 'text-white' : 'text-[#FE5301]'}`} />
+                  <span>Empresas &amp; Filiais</span>
+                </div>
+                <ChevronRight className={`w-3.5 h-3.5 ${currentNav === 'empresas' ? 'text-white' : isDark ? 'text-slate-500' : 'text-slate-400'}`} />
+              </button>
+
               <button
                 onClick={() => onSelectNav('usuarios')}
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${getNavBtnClass(currentNav === 'usuarios')}`}

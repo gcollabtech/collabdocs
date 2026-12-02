@@ -8,6 +8,30 @@ const NO_STORE_HEADERS = {
   Expires: '0'
 };
 
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  void req.headers.get('host');
+
+  try {
+    const { id } = await context.params;
+    const user = await getUserById(id);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Usuário não encontrado.' },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+    const { passwordHash, ...sanitized } = user;
+    void passwordHash;
+    return NextResponse.json({ success: true, user: sanitized }, { headers: NO_STORE_HEADERS });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erro ao buscar usuário';
+    return NextResponse.json({ success: false, error: message }, { status: 500, headers: NO_STORE_HEADERS });
+  }
+}
+
 export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -21,7 +45,11 @@ export async function PUT(
       email: body.email,
       role: body.role,
       password: body.password,
-      status: body.status
+      status: body.status,
+      accessAllCompanies: body.accessAllCompanies,
+      allowedCompanyIds: body.allowedCompanyIds,
+      accessAllContractTypes: body.accessAllContractTypes,
+      allowedContractTypes: body.allowedContractTypes
     });
 
     if (!result.success) {
@@ -34,7 +62,14 @@ export async function PUT(
       acao: 'UPDATE_USER',
       entidade: 'users',
       entidadeId: id,
-      detalhes: { role: body.role, status: body.status }
+      detalhes: {
+        role: body.role,
+        status: body.status,
+        accessAllCompanies: result.user?.accessAllCompanies,
+        allowedCompanyIds: result.user?.allowedCompanyIds,
+        accessAllContractTypes: result.user?.accessAllContractTypes,
+        allowedContractTypes: result.user?.allowedContractTypes
+      }
     });
 
     return NextResponse.json(result, { headers: NO_STORE_HEADERS });

@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { Contract, ContractParty } from '@/types/contract';
+import { Contract, ContractParty, ContractType } from '@/types/contract';
+import { Company, getCompanyDisplayName } from '@/types/company';
+import { ALL_CONTRACT_TYPES } from '@/lib/accessControl';
 import { SAMPLE_CONTRACTS } from './SampleContracts';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
-import { PARTY_ROLE_LABELS } from '@/lib/mockData';
+import { CONTRACT_TYPE_LABELS, PARTY_ROLE_LABELS } from '@/lib/mockData';
 import { detectContractAnomalies } from '@/lib/contractExtractor';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
@@ -22,19 +24,26 @@ import {
   ShieldCheck,
   ArrowRight,
   Plus,
-  Trash2
+  Trash2,
+  Building2
 } from 'lucide-react';
 
 interface ContractUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaveContract: (contract: Contract) => void;
+  companies: Company[];
+  allowedContractTypes?: ContractType[];
+  requireCompanySelection?: boolean;
 }
 
 export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
   isOpen,
   onClose,
-  onSaveContract
+  onSaveContract,
+  companies,
+  allowedContractTypes,
+  requireCompanySelection = false
 }) => {
   const { isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<'upload' | 'samples' | 'paste'>('upload');
@@ -45,6 +54,34 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const activeCompanies = companies.filter(c => c.status === 'ativo');
+  const availableTypes =
+    allowedContractTypes && allowedContractTypes.length > 0
+      ? allowedContractTypes
+      : ALL_CONTRACT_TYPES;
+
+  const applyCompanyDefaults = (raw: Partial<Contract>): Partial<Contract> => {
+    const next = { ...raw };
+    // Se a empresa prevista não está nas empresas permitidas deste usuário, ajustar
+    if (next.companyId && !activeCompanies.some(c => c.id === next.companyId)) {
+      next.companyId = undefined;
+      next.companyName = undefined;
+      next.companyCnpj = undefined;
+      next.companyMatchConfidence = undefined;
+      next.companyMatchReason = undefined;
+    }
+    if (!next.companyId && requireCompanySelection && activeCompanies.length === 1) {
+      next.companyId = activeCompanies[0].id;
+      next.companyName = getCompanyDisplayName(activeCompanies[0]);
+      next.companyCnpj = activeCompanies[0].cnpj;
+      next.companyMatchConfidence = 'manual';
+    }
+    if (next.tipo && !availableTypes.includes(next.tipo)) {
+      next.tipo = availableTypes[0] || 'prestacao_servicos';
+    }
+    return next;
+  };
 
   if (!isOpen) return null;
 
@@ -84,7 +121,7 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
         throw new Error(json.error || 'Falha ao processar arquivo');
       }
 
-      setExtractedResult(json.data);
+      setExtractedResult(applyCompanyDefaults(json.data));
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Erro ao extrair dados do contrato.');
@@ -113,7 +150,7 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
         throw new Error(json.error || 'Falha ao processar texto');
       }
 
-      setExtractedResult(json.data);
+      setExtractedResult(applyCompanyDefaults(json.data));
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Erro ao processar contrato.');
@@ -125,7 +162,12 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
   const handleConfirmSave = () => {
     if (!extractedResult) return;
 
-    const tipo = extractedResult.tipo || 'prestacao_servicos';
+    if (requireCompanySelection && !extractedResult.companyId) {
+      setError('Selecione a Empresa / Filial vinculada a este contrato antes de salvar.');
+      return;
+    }
+
+    const tipo = extractedResult.tipo || availableTypes[0] || 'prestacao_servicos';
     const valores = extractedResult.valores || { moeda: 'BRL' };
     const prazos = extractedResult.prazos || {
       dataContrato: new Date().toISOString().split('T')[0],
@@ -136,9 +178,15 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
     const partes = (extractedResult.partes || []).filter(p => p.nome.trim().length > 0 || p.documento.trim().length > 0);
     const assinantesETestemunhas = extractedResult.assinantesETestemunhas || [];
     const anomalias = detectContractAnomalies(tipo, prazos, valores, partes, assinantesETestemunhas);
+    const selectedCompany = activeCompanies.find(c => c.id === extractedResult.companyId);
 
     const fullContract: Contract = {
       id: `ct-${Date.now()}`,
+      companyId: selectedCompany?.id,
+      companyName: selectedCompany ? getCompanyDisplayName(selectedCompany) : undefined,
+      companyCnpj: selectedCompany?.cnpj,
+      companyMatchConfidence: extractedResult.companyMatchConfidence,
+      companyMatchReason: extractedResult.companyMatchReason,
       titulo: extractedResult.titulo || 'Contrato Importado',
       numeroContrato: extractedResult.numeroContrato || `CTR-${Math.floor(1000 + Math.random() * 9000)}`,
       tipo,
@@ -334,20 +382,69 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Modelo Identificado</label>
                   <select
-                    value={extractedResult.tipo || 'prestacao_servicos'}
-                    onChange={(e) => setExtractedResult({ ...extractedResult, tipo: e.target.value as any })}
+                    value={extractedResult.tipo || availableTypes[0] || 'prestacao_servicos'}
+                    onChange={(e) => setExtractedResult({ ...extractedResult, tipo: e.target.value as ContractType })}
                     className="w-full text-xs font-semibold px-3.5 py-2.5 bg-[#181B26] border border-white/[0.08] rounded-xl text-white focus:outline-none focus:border-[#FE5301]"
                   >
-                    <option value="trabalho_clt">Trabalho (CLT)</option>
-                    <option value="trabalho_pj">Trabalho (PJ)</option>
-                    <option value="aluguel_residencial">Aluguel Residencial</option>
-                    <option value="aluguel_comercial">Aluguel Comercial</option>
-                    <option value="temporario">Temporário</option>
-                    <option value="prestacao_servicos">Prestação de Serviços</option>
-                    <option value="fornecimento">Fornecimento</option>
-                    <option value="nda">NDA / Sigilo</option>
+                    {availableTypes.map(type => (
+                      <option key={type} value={type}>
+                        {CONTRACT_TYPE_LABELS[type] || type}
+                      </option>
+                    ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Empresa / Filial Vinculada (Previsão Automática + Seleção Manual) */}
+              <div className="p-4 rounded-2xl border border-[#FE5301]/30 bg-[#181B26] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-white flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#FE5301]" />
+                    <span>Empresa / Filial Vinculada {requireCompanySelection ? '*' : ''}</span>
+                  </label>
+                  {extractedResult.companyId && extractedResult.companyMatchConfidence && extractedResult.companyMatchConfidence !== 'manual' ? (
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      <Sparkles className="w-3 h-3" />
+                      Identificada automaticamente ({extractedResult.companyMatchConfidence})
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {activeCompanies.length > 0
+                        ? 'Nenhuma filial prevista automaticamente — selecione abaixo'
+                        : 'Cadastre empresas/filiais no menu Administração para vincular'}
+                    </span>
+                  )}
+                </div>
+
+                <select
+                  value={extractedResult.companyId || ''}
+                  onChange={(e) => {
+                    const selectedId = e.target.value || undefined;
+                    const comp = activeCompanies.find(c => c.id === selectedId);
+                    setExtractedResult({
+                      ...extractedResult,
+                      companyId: selectedId,
+                      companyName: comp ? getCompanyDisplayName(comp) : undefined,
+                      companyCnpj: comp?.cnpj,
+                      companyMatchConfidence: selectedId ? 'manual' : undefined,
+                      companyMatchReason: selectedId ? 'Vinculada manualmente na revisão' : undefined
+                    });
+                  }}
+                  className="w-full text-xs font-semibold px-3.5 py-2.5 bg-[#12141C] border border-white/[0.1] rounded-xl text-white focus:outline-none focus:border-[#FE5301]"
+                >
+                  <option value="">— Sem empresa/filial vinculada —</option>
+                  {activeCompanies.map(comp => (
+                    <option key={comp.id} value={comp.id}>
+                      {getCompanyDisplayName(comp)} ({comp.cnpj})
+                    </option>
+                  ))}
+                </select>
+
+                {extractedResult.companyMatchReason && (
+                  <p className="text-[11px] text-slate-400">
+                    Critério: <strong className="text-slate-200">{extractedResult.companyMatchReason}</strong>
+                  </p>
+                )}
               </div>
 
               {/* Variables Grid */}

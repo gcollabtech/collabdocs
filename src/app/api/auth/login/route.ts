@@ -57,6 +57,10 @@ export async function POST(req: NextRequest) {
         role: user.role,
         avatarInitials: user.avatarInitials,
         status: user.status,
+        accessAllCompanies: user.accessAllCompanies,
+        allowedCompanyIds: user.allowedCompanyIds,
+        accessAllContractTypes: user.accessAllContractTypes,
+        allowedContractTypes: user.allowedContractTypes,
         createdAt: user.createdAt
       },
       token: `tok_${user.id}_${Date.now()}`,

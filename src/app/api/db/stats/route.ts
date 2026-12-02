@@ -38,8 +38,9 @@ export async function GET(req: NextRequest) {
 
     const supabase = getSupabaseAdmin();
     if (supabase) {
-      const [usersRes, contractsRes, partiesRes, signersRes, docsRes, logsRes] = await Promise.all([
+      const [usersRes, companiesRes, contractsRes, partiesRes, signersRes, docsRes, logsRes] = await Promise.all([
         supabase.from('users').select('*', { count: 'exact', head: true }),
+        supabase.from('companies').select('*', { count: 'exact', head: true }),
         supabase.from('contracts').select('*', { count: 'exact', head: true }),
         supabase.from('contract_parties').select('*', { count: 'exact', head: true }),
         supabase.from('contract_signers').select('*', { count: 'exact', head: true }),
@@ -49,6 +50,7 @@ export async function GET(req: NextRequest) {
 
       const firstError =
         usersRes.error ||
+        companiesRes.error ||
         contractsRes.error ||
         partiesRes.error ||
         signersRes.error ||
@@ -67,6 +69,7 @@ export async function GET(req: NextRequest) {
           projectUrl: getSupabaseUrl(),
           counts: {
             users: usersRes.count ?? 0,
+            companies: companiesRes.count ?? 0,
             contracts: contractsRes.count ?? 0,
             contractParties: partiesRes.count ?? 0,
             contractSigners: signersRes.count ?? 0,
@@ -88,6 +91,7 @@ export async function GET(req: NextRequest) {
     }
 
     const totalUsers = (db.prepare('SELECT COUNT(*) as c FROM users').get() as { c: number }).c;
+    const totalCompanies = (db.prepare('SELECT COUNT(*) as c FROM companies').get() as { c: number }).c;
     const totalContracts = (db.prepare('SELECT COUNT(*) as c FROM contracts').get() as { c: number }).c;
     const totalParties = (db.prepare('SELECT COUNT(*) as c FROM contract_parties').get() as { c: number }).c;
     const totalSigners = (db.prepare('SELECT COUNT(*) as c FROM contract_signers').get() as { c: number }).c;
@@ -103,6 +107,7 @@ export async function GET(req: NextRequest) {
         fileSizeKb,
         counts: {
           users: totalUsers,
+          companies: totalCompanies,
           contracts: totalContracts,
           contractParties: totalParties,
           contractSigners: totalSigners,

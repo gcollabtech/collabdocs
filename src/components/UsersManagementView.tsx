@@ -2,9 +2,11 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { User, UserRole, isUserAdmin } from '@/types/auth';
+import { Company } from '@/types/company';
+import { getUserAccessSummary } from '@/lib/accessControl';
 import { updateSessionUser } from '@/lib/authService';
 import { useTheme } from '@/contexts/ThemeContext';
-import { UserFormModal } from './UserFormModal';
+import { UserFormModal, UserFormSubmitData } from './UserFormModal';
 import { 
   Users, 
   UserPlus, 
@@ -21,16 +23,20 @@ import {
   Mail,
   Calendar,
   Lock,
-  Loader2
+  Loader2,
+  Building2,
+  FileText
 } from 'lucide-react';
 
 interface UsersManagementViewProps {
   currentUser: User | null;
+  companies: Company[];
   onCurrentUserUpdated?: (user: User) => void;
 }
 
 export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
   currentUser,
+  companies,
   onCurrentUserUpdated
 }) => {
   const { isDark } = useTheme();
@@ -142,13 +148,7 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleSaveUser = async (data: {
-    name: string;
-    email: string;
-    role: UserRole;
-    password?: string;
-    status: 'ativo' | 'inativo';
-  }): Promise<{ success: boolean; error?: string }> => {
+  const handleSaveUser = async (data: UserFormSubmitData): Promise<{ success: boolean; error?: string }> => {
     try {
       if (userToEdit) {
         // Atualizar usuário existente no banco
@@ -457,7 +457,8 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
                   : 'border-slate-200 bg-slate-50 text-slate-500'
               }`}>
                 <th className="py-3.5 px-5">Usuário / Identificação</th>
-                <th className="py-3.5 px-5">Perfil &amp; Nível de Acesso</th>
+                <th className="py-3.5 px-5">Perfil</th>
+                <th className="py-3.5 px-5">Empresas &amp; Tipos Liberados</th>
                 <th className="py-3.5 px-5">Status</th>
                 <th className="py-3.5 px-5">Data Cadastro</th>
                 <th className="py-3.5 px-5 text-right">Ações</th>
@@ -466,14 +467,14 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
             <tbody className={`divide-y ${isDark ? 'divide-white/[0.04]' : 'divide-slate-100'}`}>
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
                     <Loader2 className="w-7 h-7 text-[#FE5301] mx-auto mb-2 animate-spin" />
                     <p className="text-xs font-semibold">Carregando usuários do banco de dados...</p>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
                     <Users className="w-10 h-10 text-slate-400 mx-auto mb-2 opacity-50" />
                     <p className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Nenhum usuário encontrado</p>
                     <p className="text-xs text-slate-400 mt-1">Verifique os filtros ou cadastre um novo usuário.</p>
@@ -483,6 +484,7 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
                 filteredUsers.map((user) => {
                   const isCurrent = user.id === currentUser?.id;
                   const isMainAdmin = user.email.toLowerCase() === 'admin@collab.com.br';
+                  const accessSummary = getUserAccessSummary(user, companies);
 
                   return (
                     <tr 
@@ -513,6 +515,23 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
 
                       <td className="py-4 px-5">
                         {getRoleBadge(user.role)}
+                      </td>
+
+                      <td className="py-4 px-5">
+                        <div className="space-y-1">
+                          <div className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                            isDark ? 'bg-white/[0.05] text-slate-200' : 'bg-slate-100 text-slate-700'
+                          }`}>
+                            <Building2 className="w-3 h-3 text-[#FE5301]" />
+                            <span>{accessSummary.companiesLabel}</span>
+                          </div>
+                          <div className={`flex items-center gap-1.5 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            <FileText className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span className="truncate max-w-[200px]" title={accessSummary.typesLabel}>
+                              {accessSummary.typesLabel}
+                            </span>
+                          </div>
+                        </div>
                       </td>
 
                       <td className="py-4 px-5">
@@ -602,6 +621,7 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveUser}
         userToEdit={userToEdit}
+        companies={companies}
       />
     </div>
   );

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { Contract, ContractType, ContractStatus } from '@/types/contract';
+import { Contract, ContractType } from '@/types/contract';
+import { Company, getCompanyDisplayName } from '@/types/company';
 import { CONTRACT_TYPE_LABELS, PARTY_ROLE_LABELS } from '@/lib/mockData';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -11,34 +12,45 @@ import {
   Clock, 
   ArrowUpDown,
   Users,
-  FileText
+  FileText,
+  Building2
 } from 'lucide-react';
 
 interface ContractsTableViewProps {
   contracts: Contract[];
+  companies?: Company[];
   onSelectContract: (contract: Contract) => void;
   onDeleteContract: (contractId: string) => void;
   initialFilter?: string;
   initialType?: string;
+  initialCompanyId?: string;
+  allowedContractTypes?: ContractType[];
+  canDelete?: boolean;
 }
 
 export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
   contracts,
+  companies = [],
   onSelectContract,
   onDeleteContract,
   initialFilter = 'all',
-  initialType = 'all'
+  initialType = 'all',
+  initialCompanyId = 'all',
+  allowedContractTypes,
+  canDelete = true
 }) => {
   const { isDark } = useTheme();
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedType, setSelectedType] = useState<string>(initialType);
   const [selectedStatus, setSelectedStatus] = useState<string>(initialFilter);
+  const [selectedCompany, setSelectedCompany] = useState<string>(initialCompanyId);
   const [sortBy, setSortBy] = useState<'validade' | 'valor' | 'titulo'>('validade');
 
   React.useEffect(() => {
     setSelectedStatus(initialFilter);
     setSelectedType(initialType);
-  }, [initialFilter, initialType]);
+    setSelectedCompany(initialCompanyId);
+  }, [initialFilter, initialType, initialCompanyId]);
 
   const filteredContracts = useMemo(() => {
     return contracts.filter((c) => {
@@ -47,7 +59,16 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
         !searchTerm ||
         c.titulo.toLowerCase().includes(search) ||
         (c.numeroContrato && c.numeroContrato.toLowerCase().includes(search)) ||
+        (c.companyName && c.companyName.toLowerCase().includes(search)) ||
+        (c.companyCnpj && c.companyCnpj.includes(search)) ||
         c.partes.some(p => p.nome.toLowerCase().includes(search) || p.documento.includes(search));
+
+      let matchCompany = true;
+      if (selectedCompany === 'unassigned') {
+        matchCompany = !c.companyId;
+      } else if (selectedCompany !== 'all') {
+        matchCompany = c.companyId === selectedCompany;
+      }
 
       let matchType = true;
       if (selectedType === 'trabalho') {
@@ -67,7 +88,7 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
         matchStatus = c.status === selectedStatus;
       }
 
-      return matchSearch && matchType && matchStatus;
+      return matchSearch && matchCompany && matchType && matchStatus;
     }).sort((a, b) => {
       if (sortBy === 'validade') {
         const aDays = a.diasParaVencer ?? 9999;
@@ -81,7 +102,7 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
         return a.titulo.localeCompare(b.titulo);
       }
     });
-  }, [contracts, searchTerm, selectedType, selectedStatus, sortBy]);
+  }, [contracts, searchTerm, selectedCompany, selectedType, selectedStatus, sortBy]);
 
   const formatCurrency = (val?: number) => {
     if (!val) return 'Sob consulta';
@@ -133,7 +154,7 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
         </div>
 
         {/* Search & Filter Inputs */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
@@ -151,6 +172,26 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
 
           <div>
             <select
+              value={selectedCompany}
+              onChange={(e) => setSelectedCompany(e.target.value)}
+              className={`w-full py-2.5 px-3.5 text-xs border rounded-xl focus:outline-none focus:border-[#FE5301] transition ${
+                isDark 
+                  ? 'bg-[#191B26] border-white/[0.08] text-white' 
+                  : 'bg-slate-50 border-slate-200 text-slate-800'
+              }`}
+            >
+              <option value="all">Todas as Empresas / Filiais</option>
+              {companies.map((comp) => (
+                <option key={comp.id} value={comp.id}>
+                  {getCompanyDisplayName(comp)} ({comp.cnpj})
+                </option>
+              ))}
+              <option value="unassigned">Sem empresa vinculada</option>
+            </select>
+          </div>
+
+          <div>
+            <select
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
               className={`w-full py-2.5 px-3.5 text-xs border rounded-xl focus:outline-none focus:border-[#FE5301] transition ${
@@ -160,9 +201,11 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
               }`}
             >
               <option value="all">Todos os Modelos de Contrato</option>
-              {Object.entries(CONTRACT_TYPE_LABELS).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
-              ))}
+              {Object.entries(CONTRACT_TYPE_LABELS)
+                .filter(([key]) => !allowedContractTypes || allowedContractTypes.includes(key as ContractType))
+                .map(([key, label]) => (
+                  <option key={key} value={key}>{label}</option>
+                ))}
             </select>
           </div>
 
@@ -230,13 +273,13 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
                     }`}
                   >
                     {/* Contrato & Modelo */}
-                    <td className="py-4 px-4 max-w-[240px]">
+                    <td className="py-4 px-4 max-w-[260px]">
                       <div className={`font-bold transition truncate ${
                         isDark ? 'text-white group-hover:text-[#FE5301]' : 'text-slate-900 group-hover:text-[#FE5301]'
                       }`} title={contract.titulo}>
                         {contract.titulo}
                       </div>
-                      <div className="flex items-center gap-2 mt-1">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
                           isDark ? 'bg-white/[0.06] text-slate-300' : 'bg-slate-100 text-slate-600'
                         }`}>
@@ -248,6 +291,16 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
                           </span>
                         )}
                       </div>
+                      {contract.companyName && (
+                        <div className={`mt-1.5 inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded border max-w-full ${
+                          isDark
+                            ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                            : 'bg-blue-50 text-blue-800 border-blue-200'
+                        }`} title={`${contract.companyName}${contract.companyCnpj ? ` (${contract.companyCnpj})` : ''}`}>
+                          <Building2 className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{contract.companyName}</span>
+                        </div>
+                      )}
                     </td>
 
                     {/* Partes (Contratantes / Contratados / Locador / Locatário) */}
@@ -352,17 +405,19 @@ export const ContractsTableView: React.FC<ContractsTableViewProps> = ({
                         >
                           Ficha
                         </button>
-                        <button
-                          onClick={() => {
-                            if (confirm(`Deseja remover o contrato "${contract.titulo}"?`)) {
-                              onDeleteContract(contract.id);
-                            }
-                          }}
-                          title="Excluir contrato"
-                          className="p-1.5 text-slate-400 hover:text-[#FF6369] hover:bg-[#E5484D]/10 rounded-lg transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            onClick={() => {
+                              if (confirm(`Deseja remover o contrato "${contract.titulo}"?`)) {
+                                onDeleteContract(contract.id);
+                              }
+                            }}
+                            title="Excluir contrato"
+                            className="p-1.5 text-slate-400 hover:text-[#FF6369] hover:bg-[#E5484D]/10 rounded-lg transition"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

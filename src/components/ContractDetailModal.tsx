@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Contract } from '@/types/contract';
+import { Company, getCompanyDisplayName } from '@/types/company';
 import { CONTRACT_TYPE_LABELS, PARTY_ROLE_LABELS } from '@/lib/mockData';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -14,18 +15,24 @@ import {
   AlertTriangle, 
   ShieldCheck, 
   CheckCircle2, 
-  FileCode
+  FileCode,
+  Building2
 } from 'lucide-react';
 
 interface ContractDetailModalProps {
   contract: Contract | null;
   onClose: () => void;
   onUpdateContract?: (updated: Contract) => void;
+  companies?: Company[];
+  canEdit?: boolean;
 }
 
 export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
   contract,
-  onClose
+  onClose,
+  onUpdateContract,
+  companies = [],
+  canEdit = false
 }) => {
   const { isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<'geral' | 'partes' | 'valores' | 'signatarios' | 'anomalias' | 'texto'>('geral');
@@ -68,6 +75,16 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
               <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#FE5301]/20 text-[#FE5301] border border-[#FE5301]/30">
                 {CONTRACT_TYPE_LABELS[contract.tipo] || contract.tipo}
               </span>
+              {contract.companyName && (
+                <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded border ${
+                  isDark
+                    ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                    : 'bg-blue-50 text-blue-800 border-blue-200'
+                }`}>
+                  <Building2 className="w-3 h-3" />
+                  {contract.companyName}
+                </span>
+              )}
               {contract.numeroContrato && (
                 <span className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   {contract.numeroContrato}
@@ -144,6 +161,58 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
           {/* 1. Geral & Prazos */}
           {activeTab === 'geral' && (
             <div className="space-y-5">
+              {/* Vínculo com Empresa / Filial */}
+              <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                isDark ? 'bg-[#181B26] border-white/[0.08]' : 'bg-slate-50 border-slate-200'
+              }`}>
+                <div className="flex items-start gap-2.5">
+                  <div className="p-2 rounded-xl bg-[#FE5301]/15 border border-[#FE5301]/30 text-[#FE5301] shrink-0">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className={`text-[10px] font-extrabold uppercase tracking-wider block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      Empresa / Filial Vinculada
+                    </span>
+                    <div className={`font-bold text-xs mt-0.5 ${isDark ? 'text-white' : 'text-black'}`}>
+                      {contract.companyName || 'Nenhuma empresa/filial vinculada'}
+                    </div>
+                    {contract.companyCnpj && (
+                      <span className={`text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                        CNPJ: {contract.companyCnpj}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {canEdit && onUpdateContract && companies.length > 0 && (
+                  <select
+                    value={contract.companyId || ''}
+                    onChange={(e) => {
+                      const nextId = e.target.value || undefined;
+                      const comp = companies.find(c => c.id === nextId);
+                      onUpdateContract({
+                        ...contract,
+                        companyId: nextId,
+                        companyName: comp ? getCompanyDisplayName(comp) : undefined,
+                        companyCnpj: comp?.cnpj
+                      });
+                    }}
+                    className={`text-xs font-semibold px-3 py-2 rounded-xl border focus:outline-none focus:border-[#FE5301] sm:w-64 ${
+                      isDark
+                        ? 'bg-[#12141C] border-white/[0.1] text-white'
+                        : 'bg-white border-slate-300 text-black'
+                    }`}
+                  >
+                    <option value="">— Sem empresa vinculada —</option>
+                    {companies.filter(c => c.status === 'ativo').map(comp => (
+                      <option key={comp.id} value={comp.id}>
+                        {getCompanyDisplayName(comp)} ({comp.cnpj})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
               {contract.resumo && (
                 <div className={`p-4 rounded-2xl border leading-relaxed ${
                   isDark

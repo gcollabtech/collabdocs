@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Contract, DashboardMetrics } from '@/types/contract';
+import { Company, getCompanyDisplayName } from '@/types/company';
 import { CONTRACT_TYPE_LABELS, PARTY_ROLE_LABELS } from '@/lib/mockData';
 import { ContractAnomalyBadge } from './ContractAnomalyBadge';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -13,6 +14,7 @@ import {
   ShieldAlert, 
   ArrowUpRight, 
   Building, 
+  Building2,
   ChevronRight,
   FileCheck2
 } from 'lucide-react';
@@ -20,14 +22,18 @@ import {
 interface DashboardViewProps {
   metrics: DashboardMetrics;
   contracts: Contract[];
+  companies?: Company[];
+  canImport?: boolean;
   onSelectContract: (contract: Contract) => void;
   onOpenUpload: () => void;
-  onNavigateToContracts: (filter?: string) => void;
+  onNavigateToContracts: (filter?: string, companyId?: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   metrics,
   contracts,
+  companies = [],
+  canImport = true,
   onSelectContract,
   onOpenUpload,
   onNavigateToContracts
@@ -69,13 +75,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             Monitoramento executivo de instrumentos de trabalho (CLT/PJ), locações comerciais e residenciais, contratos temporários e prestadores com extração automática de cláusulas essenciais e prevenção de passivos.
           </p>
           <div className="mt-6 flex flex-wrap gap-3.5">
-            <button
-              onClick={onOpenUpload}
-              className="inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-5 py-3 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
-            >
-              <FileText className="w-4 h-4" />
-              <span>Importar &amp; Auditar Contrato</span>
-            </button>
+            {canImport && (
+              <button
+                onClick={onOpenUpload}
+                className="inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-5 py-3 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
+              >
+                <FileText className="w-4 h-4" />
+                <span>Importar &amp; Auditar Contrato</span>
+              </button>
+            )}
             <button
               onClick={() => onNavigateToContracts('urgentes')}
               className={`inline-flex items-center gap-2 text-xs font-bold px-5 py-3 rounded-xl border transition ${
@@ -257,6 +265,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         }`}>
                           {CONTRACT_TYPE_LABELS[contract.tipo] || contract.tipo}
                         </span>
+
+                        {contract.companyName && (
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border ${
+                            isDark
+                              ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                              : 'bg-blue-50 text-blue-800 border-blue-200'
+                          }`}>
+                            <Building2 className="w-3 h-3" />
+                            {contract.companyName}
+                          </span>
+                        )}
                         
                         {isExpired && (
                           <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded bg-[#E5484D]/20 text-[#FF6369] border border-[#E5484D]/40">
@@ -353,6 +372,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               );
             })}
           </div>
+
+          {companies.length > 0 && (
+            <div className={`pt-5 border-t space-y-2.5 ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
+              <h3 className="text-xs font-black text-[#FE5301] uppercase tracking-wider flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5" />
+                <span>Contratos por Empresa / Filial</span>
+              </h3>
+              <div className="space-y-1.5">
+                {companies.map(comp => {
+                  const count = contracts.filter(c => c.companyId === comp.id).length;
+                  return (
+                    <button
+                      key={comp.id}
+                      onClick={() => onNavigateToContracts('all', comp.id)}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs transition border ${
+                        isDark
+                          ? 'bg-[#181B26] border-white/[0.06] hover:border-[#FE5301]/50 text-slate-200'
+                          : 'bg-slate-50 border-slate-200 hover:border-[#FE5301]/50 text-slate-800'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold truncate">{getCompanyDisplayName(comp)}</div>
+                        <div className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{comp.cnpj}</div>
+                      </div>
+                      <span className="text-xs font-black text-[#FE5301] shrink-0">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className={`pt-5 border-t space-y-2.5 ${isDark ? 'border-white/[0.06]' : 'border-slate-100'}`}>
             <h3 className="text-xs font-black text-[#FE5301] uppercase tracking-wider">

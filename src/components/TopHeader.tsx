@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { User } from '@/types/auth';
+import { canImportContracts } from '@/lib/accessControl';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Bell, PlusCircle, Calendar, LogOut, Database, Sun, Moon } from 'lucide-react';
 import { NavItemKey } from './Sidebar';
@@ -25,7 +26,8 @@ const NAV_TITLES: Record<NavItemKey, { title: string; subtitle: string }> = {
   vencendo: { title: 'Contratos a Vencer (≤ 30 dias)', subtitle: 'Prazos críticos demandando aviso prévio ou renegociação' },
   anomalias: { title: 'Contratos Fora do Padrão', subtitle: 'Auditoria de irregularidades, ausência de testemunhas e datas' },
   vencidos: { title: 'Contratos Vencidos', subtitle: 'Instrumentos expirados pendentes de rescisão ou aditivo' },
-  usuarios: { title: 'Gestão de Usuários & Acessos', subtitle: 'Controle de perfis, permissões corporativas e credenciais ativas' }
+  empresas: { title: 'Empresas & Filiais', subtitle: 'Cadastro de CNPJ, razão social e endereço das unidades do grupo' },
+  usuarios: { title: 'Gestão de Usuários & Acessos', subtitle: 'Controle de perfis, permissões por empresa/tipo e credenciais ativas' }
 };
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
@@ -197,13 +199,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </button>
 
         {/* Action Button (Collab Orange) */}
-        <button
-          onClick={onOpenUpload}
-          className="inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
-        >
-          <PlusCircle className="w-4 h-4 text-white" strokeWidth={2.5} />
-          <span>Importar</span>
-        </button>
+        {canImportContracts(currentUser) && (
+          <button
+            onClick={onOpenUpload}
+            className="inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
+          >
+            <PlusCircle className="w-4 h-4 text-white" strokeWidth={2.5} />
+            <span>Importar</span>
+          </button>
+        )}
 
         {/* User Pill & Logout Button */}
         {currentUser && (

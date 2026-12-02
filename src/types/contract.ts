@@ -85,6 +85,13 @@ export interface Contract {
   assinantesETestemunhas: ContractSigner[];
   topicos?: ContractTopic[];
   
+  // Segmentação por Empresa / Filial:
+  companyId?: string;
+  companyName?: string;
+  companyCnpj?: string;
+  companyMatchConfidence?: 'alta' | 'media' | 'baixa' | 'manual';
+  companyMatchReason?: string;
+
   // Alertas e conformidade:
   anomalias: ContractAnomaly[];
   diasParaVencer?: number;

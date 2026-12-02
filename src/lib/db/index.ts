@@ -60,6 +60,22 @@ export function getDatabase(): DatabaseSync {
 
 function initializeSchema(db: DatabaseSync) {
   db.exec(`
+    -- 0. TABELA DE EMPRESAS / FILIAIS
+    CREATE TABLE IF NOT EXISTS companies (
+      id TEXT PRIMARY KEY,
+      cnpj TEXT UNIQUE NOT NULL,
+      razao_social TEXT NOT NULL,
+      nome_fantasia TEXT,
+      endereco TEXT NOT NULL,
+      tipo_unidade TEXT NOT NULL DEFAULT 'filial',
+      status TEXT NOT NULL DEFAULT 'ativo',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_companies_cnpj ON companies(cnpj);
+    CREATE INDEX IF NOT EXISTS idx_companies_status ON companies(status);
+
     -- 1. TABELA DE USUÁRIOS
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -69,6 +85,10 @@ function initializeSchema(db: DatabaseSync) {
       avatar_initials TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'ativo',
       password_hash TEXT NOT NULL,
+      access_all_companies INTEGER NOT NULL DEFAULT 1,
+      allowed_company_ids TEXT NOT NULL DEFAULT '[]',
+      access_all_contract_types INTEGER NOT NULL DEFAULT 1,
+      allowed_contract_types TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -79,6 +99,7 @@ function initializeSchema(db: DatabaseSync) {
     -- 2. TABELA DE CONTRATOS
     CREATE TABLE IF NOT EXISTS contracts (
       id TEXT PRIMARY KEY,
+      company_id TEXT REFERENCES companies(id) ON DELETE SET NULL,
       titulo TEXT NOT NULL,
       numero_contrato TEXT,
       tipo TEXT NOT NULL,
@@ -99,6 +120,7 @@ function initializeSchema(db: DatabaseSync) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE INDEX IF NOT EXISTS idx_contracts_company_id ON contracts(company_id);
     CREATE INDEX IF NOT EXISTS idx_contracts_tipo ON contracts(tipo);
     CREATE INDEX IF NOT EXISTS idx_contracts_status ON contracts(status);
     CREATE INDEX IF NOT EXISTS idx_contracts_validade ON contracts(validade);
@@ -162,11 +184,21 @@ function initializeSchema(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
   `);
 
-  // Garantir coluna topicos_json em bancos SQLite já existentes
-  try {
-    db.exec("ALTER TABLE contracts ADD COLUMN topicos_json TEXT DEFAULT '[]';");
-  } catch {
-    // coluna já existe
+  // Garantir colunas incrementais em bancos SQLite já existentes
+  const migrations = [
+    "ALTER TABLE contracts ADD COLUMN topicos_json TEXT DEFAULT '[]';",
+    "ALTER TABLE contracts ADD COLUMN company_id TEXT REFERENCES companies(id) ON DELETE SET NULL;",
+    "ALTER TABLE users ADD COLUMN access_all_companies INTEGER NOT NULL DEFAULT 1;",
+    "ALTER TABLE users ADD COLUMN allowed_company_ids TEXT NOT NULL DEFAULT '[]';",
+    "ALTER TABLE users ADD COLUMN access_all_contract_types INTEGER NOT NULL DEFAULT 1;",
+    "ALTER TABLE users ADD COLUMN allowed_contract_types TEXT NOT NULL DEFAULT '[]';"
+  ];
+  for (const sql of migrations) {
+    try {
+      db.exec(sql);
+    } catch {
+      // coluna já existe
+    }
   }
 }
 

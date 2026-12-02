@@ -1,3 +1,5 @@
+import { ContractType } from './contract';
+
 export type UserRole = 
   | 'Administrador'
   | 'Diretor Jurídico' 
@@ -12,6 +14,10 @@ export interface User {
   avatarInitials: string;
   status: 'ativo' | 'inativo';
   createdAt: string;
+  accessAllCompanies: boolean;
+  allowedCompanyIds: string[];
+  accessAllContractTypes: boolean;
+  allowedContractTypes: ContractType[];
 }
 
 export interface UserRecord extends User {
@@ -34,4 +40,9 @@ export interface LoginCredentials {
 export function isUserAdmin(user: User | null | undefined): boolean {
   if (!user) return false;
   return user.role === 'Administrador' || user.role === 'Diretor Jurídico' || user.email.toLowerCase() === 'admin@collab.com.br';
+}
+
+export function isSuperAdmin(user: User | null | undefined): boolean {
+  if (!user) return false;
+  return user.role === 'Administrador' || user.email.toLowerCase() === 'admin@collab.com.br';
 }

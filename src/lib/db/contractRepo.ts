@@ -15,6 +15,7 @@ import {
 
 interface ContractRow {
   id: string;
+  company_id?: string | null;
   titulo: string;
   numero_contrato: string | null;
   tipo: string;
@@ -33,6 +34,13 @@ interface ContractRow {
   texto_original: string | null;
   created_at: string;
   updated_at: string;
+}
+
+interface CompanyLookupRow {
+  id: string;
+  razao_social: string;
+  nome_fantasia: string | null;
+  cnpj: string;
 }
 
 interface PartyRow {
@@ -70,7 +78,8 @@ function parseJsonField<T>(value: string | T, fallback: T): T {
 function mapContractRow(
   row: ContractRow,
   partes: ContractParty[],
-  assinantesETestemunhas: ContractSigner[]
+  assinantesETestemunhas: ContractSigner[],
+  company?: CompanyLookupRow
 ): Contract {
   const valores = parseJsonField<ContractValue>(row.valores_json, { moeda: 'BRL' });
   const prazos = parseJsonField<ContractDeadline>(row.prazos_json, {
@@ -82,8 +91,15 @@ function mapContractRow(
   const anomalias = parseJsonField<ContractAnomaly[]>(row.anomalias_json, []);
   const topicos = parseJsonField<ContractTopic[]>(row.topicos_json || [], []);
 
+  const companyName = company
+    ? (company.nome_fantasia ? `${company.nome_fantasia} — ${company.razao_social}` : company.razao_social)
+    : undefined;
+
   return {
     id: row.id,
+    companyId: row.company_id || undefined,
+    companyName,
+    companyCnpj: company?.cnpj,
     titulo: row.titulo,
     numeroContrato: row.numero_contrato || undefined,
     tipo: row.tipo as ContractType,
@@ -131,10 +147,11 @@ function mapSignerRow(s: SignerRow): ContractSigner {
 export async function getAllContracts(): Promise<Contract[]> {
   const supabase = getSupabaseAdmin();
   if (supabase) {
-    const [contractsRes, partiesRes, signersRes] = await Promise.all([
+    const [contractsRes, partiesRes, signersRes, companiesRes] = await Promise.all([
       supabase.from('contracts').select('*').order('updated_at', { ascending: false }),
       supabase.from('contract_parties').select('*'),
-      supabase.from('contract_signers').select('*')
+      supabase.from('contract_signers').select('*'),
+      supabase.from('companies').select('id, razao_social, nome_fantasia, cnpj')
     ]);
 
     if (contractsRes.error) throw new Error(`Supabase contracts: ${contractsRes.error.message}`);
@@ -143,6 +160,11 @@ export async function getAllContracts(): Promise<Contract[]> {
 
     const contractRows = (contractsRes.data || []) as ContractRow[];
     if (contractRows.length === 0) return [];
+
+    const companiesMap = new Map<string, CompanyLookupRow>();
+    for (const c of (companiesRes.data || []) as CompanyLookupRow[]) {
+      companiesMap.set(c.id, c);
+    }
 
     const partiesMap = new Map<string, ContractParty[]>();
     for (const p of (partiesRes.data || []) as PartyRow[]) {
@@ -159,7 +181,12 @@ export async function getAllContracts(): Promise<Contract[]> {
     }
 
     return contractRows.map(row =>
-      mapContractRow(row, partiesMap.get(row.id) || [], signersMap.get(row.id) || [])
+      mapContractRow(
+        row,
+        partiesMap.get(row.id) || [],
+        signersMap.get(row.id) || [],
+        row.company_id ? companiesMap.get(row.company_id) : undefined
+      )
     );
   }
 
@@ -169,6 +196,12 @@ export async function getAllContracts(): Promise<Contract[]> {
 
   const partyRows = db.prepare('SELECT * FROM contract_parties').all() as unknown as PartyRow[];
   const signerRows = db.prepare('SELECT * FROM contract_signers').all() as unknown as SignerRow[];
+  const companyRows = db.prepare('SELECT id, razao_social, nome_fantasia, cnpj FROM companies').all() as unknown as CompanyLookupRow[];
+
+  const companiesMap = new Map<string, CompanyLookupRow>();
+  for (const c of companyRows) {
+    companiesMap.set(c.id, c);
+  }
 
   const partiesMap = new Map<string, ContractParty[]>();
   for (const p of partyRows) {
@@ -185,7 +218,12 @@ export async function getAllContracts(): Promise<Contract[]> {
   }
 
   return contractRows.map(row =>
-    mapContractRow(row, partiesMap.get(row.id) || [], signersMap.get(row.id) || [])
+    mapContractRow(
+      row,
+      partiesMap.get(row.id) || [],
+      signersMap.get(row.id) || [],
+      row.company_id ? companiesMap.get(row.company_id) : undefined
+    )
   );
 }
 
@@ -201,10 +239,21 @@ export async function getContractById(id: string): Promise<Contract | null> {
     if (contractRes.error) throw new Error(`Supabase contract: ${contractRes.error.message}`);
     if (!contractRes.data) return null;
 
+    const row = contractRes.data as ContractRow;
+    let company: CompanyLookupRow | undefined;
+    if (row.company_id) {
+      const { data: compData } = await supabase
+        .from('companies')
+        .select('id, razao_social, nome_fantasia, cnpj')
+        .eq('id', row.company_id)
+        .maybeSingle();
+      if (compData) company = compData as CompanyLookupRow;
+    }
+
     const partes = ((partiesRes.data || []) as PartyRow[]).map(mapPartyRow);
     const signers = ((signersRes.data || []) as SignerRow[]).map(mapSignerRow);
 
-    return mapContractRow(contractRes.data as ContractRow, partes, signers);
+    return mapContractRow(row, partes, signers, company);
   }
 
   const db = getDatabase();
@@ -213,8 +262,11 @@ export async function getContractById(id: string): Promise<Contract | null> {
 
   const partyRows = db.prepare('SELECT * FROM contract_parties WHERE contract_id = ?').all(id) as unknown as PartyRow[];
   const signerRows = db.prepare('SELECT * FROM contract_signers WHERE contract_id = ?').all(id) as unknown as SignerRow[];
+  const company = row.company_id
+    ? (db.prepare('SELECT id, razao_social, nome_fantasia, cnpj FROM companies WHERE id = ?').get(row.company_id) as unknown as CompanyLookupRow | undefined)
+    : undefined;
 
-  return mapContractRow(row, partyRows.map(mapPartyRow), signerRows.map(mapSignerRow));
+  return mapContractRow(row, partyRows.map(mapPartyRow), signerRows.map(mapSignerRow), company);
 }
 
 export async function saveDbContract(
@@ -228,6 +280,7 @@ export async function saveDbContract(
     const { error: upsertErr } = await supabase.from('contracts').upsert(
       {
         id: contract.id,
+        company_id: contract.companyId || null,
         titulo: contract.titulo,
         numero_contrato: contract.numeroContrato || null,
         tipo: contract.tipo,
@@ -338,15 +391,16 @@ export async function saveDbContract(
 
   const upsertContract = db.prepare(`
     INSERT INTO contracts (
-      id, titulo, numero_contrato, tipo, status, resumo, data_contrato, validade,
+      id, company_id, titulo, numero_contrato, tipo, status, resumo, data_contrato, validade,
       valores_json, prazos_json, anomalias_json, topicos_json, dias_para_vencer,
       nome_arquivo_original, tamanho_arquivo, data_upload, texto_original, created_at, updated_at
     ) VALUES (
-      ?, ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?
     )
     ON CONFLICT(id) DO UPDATE SET
+      company_id = excluded.company_id,
       titulo = excluded.titulo,
       numero_contrato = excluded.numero_contrato,
       tipo = excluded.tipo,
@@ -367,6 +421,7 @@ export async function saveDbContract(
 
   upsertContract.run(
     contract.id,
+    contract.companyId || null,
     contract.titulo,
     contract.numeroContrato || null,
     contract.tipo,

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAllContracts, saveDbContract, computeDbMetrics } from '@/lib/db/contractRepo';
+import { getUserById } from '@/lib/db/userRepo';
+import { filterContractsForUser } from '@/lib/accessControl';
 import { logAudit } from '@/lib/db/auditRepo';
 import { Contract } from '@/types/contract';
 
@@ -13,7 +15,26 @@ export async function GET(req: NextRequest) {
   void req.headers.get('host');
 
   try {
-    const contracts = await getAllContracts();
+    const userId = req.nextUrl.searchParams.get('userId') || undefined;
+    const companyId = req.nextUrl.searchParams.get('companyId') || undefined;
+
+    let contracts = await getAllContracts();
+
+    if (userId) {
+      const user = await getUserById(userId);
+      if (user) {
+        contracts = filterContractsForUser(user, contracts);
+      }
+    }
+
+    if (companyId && companyId !== 'all') {
+      if (companyId === 'unassigned') {
+        contracts = contracts.filter(c => !c.companyId);
+      } else {
+        contracts = contracts.filter(c => c.companyId === companyId);
+      }
+    }
+
     const metrics = await computeDbMetrics();
     return NextResponse.json({ success: true, contracts, metrics }, { headers: NO_STORE_HEADERS });
   } catch (err: unknown) {

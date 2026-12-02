@@ -30,7 +30,11 @@ export async function POST(req: NextRequest) {
       email: body.email,
       role: body.role,
       password: body.password,
-      status: body.status || 'ativo'
+      status: body.status || 'ativo',
+      accessAllCompanies: body.accessAllCompanies,
+      allowedCompanyIds: body.allowedCompanyIds,
+      accessAllContractTypes: body.accessAllContractTypes,
+      allowedContractTypes: body.allowedContractTypes
     });
 
     if (!result.success) {
@@ -43,7 +47,14 @@ export async function POST(req: NextRequest) {
       acao: 'CREATE_USER',
       entidade: 'users',
       entidadeId: result.user?.id,
-      detalhes: { role: body.role, status: body.status }
+      detalhes: {
+        role: body.role,
+        status: body.status,
+        accessAllCompanies: result.user?.accessAllCompanies,
+        allowedCompanyIds: result.user?.allowedCompanyIds,
+        accessAllContractTypes: result.user?.accessAllContractTypes,
+        allowedContractTypes: result.user?.allowedContractTypes
+      }
     });
 
     return NextResponse.json(result, { status: 201, headers: NO_STORE_HEADERS });

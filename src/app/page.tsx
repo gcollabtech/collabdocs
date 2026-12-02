@@ -1,13 +1,24 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Contract, DashboardMetrics } from '@/types/contract';
+import { Company } from '@/types/company';
 import { AuthSession } from '@/types/auth';
-import { getStoredSession, clearSession } from '@/lib/authService';
+import { getStoredSession, clearSession, updateSessionUser } from '@/lib/authService';
+import {
+  filterContractsForUser,
+  filterCompaniesForUser,
+  getAllowedContractTypesForUser,
+  canImportContracts,
+  canEditContracts,
+  canDeleteContracts,
+  hasAllCompaniesAccess
+} from '@/lib/accessControl';
 import { 
   getStoredContracts, 
   saveContracts, 
   addContract, 
+  updateContract,
   deleteContract, 
   resetToDefaults, 
   computeDashboardMetrics 
@@ -21,21 +32,70 @@ import { ContractUploadModal } from '@/components/ContractUploadModal';
 import { ContractDetailModal } from '@/components/ContractDetailModal';
 import { LoginView } from '@/components/LoginView';
 import { UsersManagementView } from '@/components/UsersManagementView';
+import { CompaniesManagementView } from '@/components/CompaniesManagementView';
 import { useTheme } from '@/contexts/ThemeContext';
 
 export default function Home() {
   const { isDark } = useTheme();
   const [session, setSession] = useState<AuthSession | null>(null);
   const [contracts, setContracts] = useState<Contract[]>(INITIAL_CONTRACTS);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [isLoadingCompanies, setIsLoadingCompanies] = useState(false);
   const [currentNav, setCurrentNav] = useState<NavItemKey>('dashboard');
+  const [selectedCompanyFilter, setSelectedCompanyFilter] = useState<string>('all');
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
-  // Sync session and contracts from localStorage and SQLite database
+  const loadCompanies = useCallback(async () => {
+    setIsLoadingCompanies(true);
+    try {
+      const res = await fetch('/api/companies', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.companies)) {
+        setCompanies(data.companies);
+      }
+    } catch (err) {
+      console.warn('Erro ao carregar empresas/filiais:', err);
+    } finally {
+      setIsLoadingCompanies(false);
+    }
+  }, []);
+
+  const loadContractsFromServer = useCallback(async () => {
+    try {
+      const res = await fetch('/api/contracts', { cache: 'no-store' });
+      const data = await res.json();
+      if (res.ok && data.success && Array.isArray(data.contracts)) {
+        setContracts(data.contracts);
+        saveContracts(data.contracts);
+      }
+    } catch (err) {
+      console.warn('Sync de contratos com banco:', err);
+    }
+  }, []);
+
+  // Sync session, user permissions, companies and contracts
   useEffect(() => {
     const existingSession = getStoredSession();
     if (existingSession) {
       setSession(existingSession);
+      // Revalidar permissões e perfil do usuário direto no banco
+      fetch(`/api/users/${existingSession.user.id}`, { cache: 'no-store' })
+        .then(res => res.json())
+        .then(data => {
+          if (data?.success && data.user) {
+            if (data.user.status !== 'ativo') {
+              clearSession();
+              setSession(null);
+            } else {
+              updateSessionUser(data.user);
+              setSession(prev => (prev ? { ...prev, user: data.user } : prev));
+            }
+          }
+        })
+        .catch(() => {
+          // manter sessão atual se offline
+        });
     }
 
     const loadedContracts = getStoredContracts();
@@ -43,58 +103,83 @@ export default function Home() {
       setContracts(loadedContracts);
     }
 
-    // Sincronizar com o banco de dados SQLite persistente
-    fetch('/api/contracts')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && Array.isArray(data.contracts) && data.contracts.length > 0) {
-          setContracts(data.contracts);
-          saveContracts(data.contracts);
-        }
-      })
-      .catch(err => console.warn('Sync de contratos com banco SQLite:', err));
-  }, []);
+    loadContractsFromServer();
+    loadCompanies();
+  }, [loadCompanies, loadContractsFromServer]);
 
   const handleLogout = () => {
     if (confirm('Deseja realmente encerrar sua sessão?')) {
       clearSession();
       setSession(null);
+      setCurrentNav('dashboard');
+      setSelectedCompanyFilter('all');
     }
   };
 
-  const metrics: DashboardMetrics = computeDashboardMetrics(contracts);
+  // Filtragem de empresas e contratos segundo o perfil de acesso do usuário logado
+  const visibleCompanies = useMemo(
+    () => filterCompaniesForUser(session?.user, companies),
+    [session?.user, companies]
+  );
 
-  // Contadores para o menu lateral
-  const expiringCount = contracts.filter(c => c.status === 'proximo_vencimento').length;
-  const anomaliesCount = contracts.filter(c => c.anomalias && c.anomalias.length > 0).length;
-  const expiredCount = contracts.filter(c => c.status === 'vencido').length;
-  const urgentAlertsCount = contracts.filter(
+  const visibleContracts = useMemo(
+    () => filterContractsForUser(session?.user, contracts),
+    [session?.user, contracts]
+  );
+
+  const allowedContractTypes = useMemo(
+    () => getAllowedContractTypesForUser(session?.user),
+    [session?.user]
+  );
+
+  const metrics: DashboardMetrics = useMemo(
+    () => computeDashboardMetrics(visibleContracts),
+    [visibleContracts]
+  );
+
+  // Contadores para o menu lateral (já respeitando o escopo do usuário)
+  const expiringCount = visibleContracts.filter(c => c.status === 'proximo_vencimento').length;
+  const anomaliesCount = visibleContracts.filter(c => c.anomalias && c.anomalias.length > 0).length;
+  const expiredCount = visibleContracts.filter(c => c.status === 'vencido').length;
+  const urgentAlertsCount = visibleContracts.filter(
     c => c.status === 'vencido' || c.status === 'proximo_vencimento' || (c.anomalias && c.anomalias.length > 0)
   ).length;
 
   const handleSaveNewContract = (newContract: Contract) => {
-    // 1. Atualizar state e localStorage para resposta instantânea
     const updated = addContract(newContract);
     setContracts(updated);
     setSelectedContract(newContract);
 
-    // 2. Persistir no banco de dados SQLite
     fetch('/api/contracts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contract: newContract })
-    }).catch(err => console.warn('Erro ao persistir contrato no banco SQLite:', err));
+    })
+      .then(() => loadContractsFromServer())
+      .catch(err => console.warn('Erro ao persistir contrato no banco:', err));
+  };
+
+  const handleUpdateContract = (updatedContract: Contract) => {
+    const updatedList = updateContract(updatedContract);
+    setContracts(updatedList);
+    setSelectedContract(updatedContract);
+
+    fetch(`/api/contracts/${updatedContract.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contract: updatedContract })
+    })
+      .then(() => loadContractsFromServer())
+      .catch(err => console.warn('Erro ao atualizar contrato no banco:', err));
   };
 
   const handleDeleteContract = (id: string) => {
-    // 1. Atualizar state e localStorage para resposta instantânea
     const updated = deleteContract(id);
     setContracts(updated);
 
-    // 2. Excluir no banco de dados SQLite
     fetch(`/api/contracts/${id}`, {
       method: 'DELETE'
-    }).catch(err => console.warn('Erro ao remover contrato do banco SQLite:', err));
+    }).catch(err => console.warn('Erro ao remover contrato do banco:', err));
   };
 
   const handleResetData = () => {
@@ -130,8 +215,20 @@ export default function Home() {
 
   // Se não estiver logado, exibe a tela de login
   if (!session) {
-    return <LoginView onLoginSuccess={(newSession) => setSession(newSession)} />;
+    return (
+      <LoginView
+        onLoginSuccess={(newSession) => {
+          setSession(newSession);
+          loadContractsFromServer();
+          loadCompanies();
+        }}
+      />
+    );
   }
+
+  const userCanImport = canImportContracts(session.user);
+  const userCanEdit = canEditContracts(session.user);
+  const userCanDelete = canDeleteContracts(session.user);
 
   return (
     <div className={`min-h-screen flex selection:bg-[#FE5301] selection:text-white transition-colors duration-150 ${
@@ -140,10 +237,15 @@ export default function Home() {
       {/* 1. PAINEL / MENU LATERAL À ESQUERDA */}
       <Sidebar
         currentNav={currentNav}
-        onSelectNav={(key) => setCurrentNav(key)}
+        onSelectNav={(key) => {
+          setCurrentNav(key);
+          if (key !== 'all') {
+            setSelectedCompanyFilter('all');
+          }
+        }}
         onOpenUpload={() => setIsUploadModalOpen(true)}
         onResetData={handleResetData}
-        totalContracts={contracts.length}
+        totalContracts={visibleContracts.length}
         expiringCount={expiringCount}
         anomaliesCount={anomaliesCount}
         expiredCount={expiredCount}
@@ -165,9 +267,21 @@ export default function Home() {
 
         {/* Conteúdo Dinâmico */}
         <main className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
-          {currentNav === 'usuarios' ? (
+          {currentNav === 'empresas' ? (
+            <CompaniesManagementView
+              currentUser={session.user}
+              companies={companies}
+              contracts={contracts}
+              isLoading={isLoadingCompanies}
+              onRefreshCompanies={async () => {
+                await loadCompanies();
+                await loadContractsFromServer();
+              }}
+            />
+          ) : currentNav === 'usuarios' ? (
             <UsersManagementView
               currentUser={session.user}
+              companies={companies}
               onCurrentUserUpdated={(updatedUser) =>
                 setSession(prev => (prev ? { ...prev, user: updatedUser } : prev))
               }
@@ -175,10 +289,13 @@ export default function Home() {
           ) : currentNav === 'dashboard' ? (
             <DashboardView
               metrics={metrics}
-              contracts={contracts}
+              contracts={visibleContracts}
+              companies={visibleCompanies}
+              canImport={userCanImport}
               onSelectContract={(contract) => setSelectedContract(contract)}
               onOpenUpload={() => setIsUploadModalOpen(true)}
-              onNavigateToContracts={(filter) => {
+              onNavigateToContracts={(filter, companyId) => {
+                setSelectedCompanyFilter(companyId || 'all');
                 if (filter === 'proximo_vencimento') setCurrentNav('vencendo');
                 else if (filter === 'anomalias') setCurrentNav('anomalias');
                 else if (filter === 'vencido') setCurrentNav('vencidos');
@@ -187,11 +304,15 @@ export default function Home() {
             />
           ) : (
             <ContractsTableView
-              contracts={contracts}
+              contracts={visibleContracts}
+              companies={visibleCompanies}
               onSelectContract={(contract) => setSelectedContract(contract)}
               onDeleteContract={handleDeleteContract}
               initialFilter={tableFilters.initialFilter}
               initialType={tableFilters.initialType}
+              initialCompanyId={selectedCompanyFilter}
+              allowedContractTypes={allowedContractTypes}
+              canDelete={userCanDelete}
             />
           )}
         </main>
@@ -218,12 +339,18 @@ export default function Home() {
         isOpen={isUploadModalOpen}
         onClose={() => setIsUploadModalOpen(false)}
         onSaveContract={handleSaveNewContract}
+        companies={visibleCompanies}
+        allowedContractTypes={allowedContractTypes}
+        requireCompanySelection={!hasAllCompaniesAccess(session.user)}
       />
 
       {/* MODAL 2: Ficha Detalhada & Auditoria Jurídica */}
       <ContractDetailModal
         contract={selectedContract}
         onClose={() => setSelectedContract(null)}
+        onUpdateContract={handleUpdateContract}
+        companies={visibleCompanies}
+        canEdit={userCanEdit}
       />
     </div>
   );

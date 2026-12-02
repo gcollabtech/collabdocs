@@ -1,6 +1,7 @@
 import { getDatabase } from './index';
 import { getSupabaseAdmin } from '@/lib/supabase/server';
 import { User, UserRecord, UserRole } from '@/types/auth';
+import { ContractType } from '@/types/contract';
 
 interface SupabaseUserRow {
   id: string;
@@ -10,10 +11,38 @@ interface SupabaseUserRow {
   avatar_initials: string;
   status: string;
   password_hash: string;
+  access_all_companies?: boolean | number | null;
+  allowed_company_ids?: string[] | string | null;
+  access_all_contract_types?: boolean | number | null;
+  allowed_contract_types?: string[] | string | null;
   created_at: string;
 }
 
-function mapSupabaseUser(row: SupabaseUserRow): UserRecord {
+function parseStringArray(value: string[] | string | null | undefined): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  }
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function parseBoolDefaultTrue(value: boolean | number | null | undefined): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value === 'boolean') return value;
+  return value !== 0;
+}
+
+function mapUserRow(row: SupabaseUserRow): UserRecord {
+  const isAdmin = row.role === 'Administrador' || row.email.toLowerCase() === 'admin@collab.com.br';
   return {
     id: row.id,
     name: row.name,
@@ -22,6 +51,10 @@ function mapSupabaseUser(row: SupabaseUserRow): UserRecord {
     avatarInitials: row.avatar_initials,
     status: (row.status as 'ativo' | 'inativo') || 'ativo',
     passwordHash: row.password_hash,
+    accessAllCompanies: isAdmin ? true : parseBoolDefaultTrue(row.access_all_companies),
+    allowedCompanyIds: isAdmin ? [] : parseStringArray(row.allowed_company_ids),
+    accessAllContractTypes: isAdmin ? true : parseBoolDefaultTrue(row.access_all_contract_types),
+    allowedContractTypes: isAdmin ? [] : (parseStringArray(row.allowed_contract_types) as ContractType[]),
     createdAt: row.created_at ? row.created_at.split('T')[0] || row.created_at : ''
   };
 }
@@ -35,27 +68,30 @@ export function generateInitials(name: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
+const USER_SELECT_COLUMNS =
+  'id, name, email, role, avatar_initials, status, password_hash, access_all_companies, allowed_company_ids, access_all_contract_types, allowed_contract_types, created_at';
+
 export async function getAllUsers(): Promise<UserRecord[]> {
   const supabase = getSupabaseAdmin();
   if (supabase) {
     const { data, error } = await supabase
       .from('users')
-      .select('id, name, email, role, avatar_initials, status, password_hash, created_at')
+      .select(USER_SELECT_COLUMNS)
       .order('created_at', { ascending: false });
 
     if (error) {
       throw new Error(`Supabase getAllUsers: ${error.message}`);
     }
-    return (data as SupabaseUserRow[] | null || []).map(mapSupabaseUser);
+    return ((data || []) as SupabaseUserRow[]).map(mapUserRow);
   }
 
   const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
+  const rows = db.prepare(`
+    SELECT ${USER_SELECT_COLUMNS}
     FROM users
     ORDER BY created_at DESC
-  `);
-  return stmt.all() as unknown as UserRecord[];
+  `).all() as unknown as SupabaseUserRow[];
+  return rows.map(mapUserRow);
 }
 
 export async function getUserById(id: string): Promise<UserRecord | null> {
@@ -63,24 +99,23 @@ export async function getUserById(id: string): Promise<UserRecord | null> {
   if (supabase) {
     const { data, error } = await supabase
       .from('users')
-      .select('id, name, email, role, avatar_initials, status, password_hash, created_at')
+      .select(USER_SELECT_COLUMNS)
       .eq('id', id)
       .maybeSingle();
 
     if (error) {
       throw new Error(`Supabase getUserById: ${error.message}`);
     }
-    return data ? mapSupabaseUser(data as SupabaseUserRow) : null;
+    return data ? mapUserRow(data as SupabaseUserRow) : null;
   }
 
   const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
+  const row = db.prepare(`
+    SELECT ${USER_SELECT_COLUMNS}
     FROM users
     WHERE id = ?
-  `);
-  const user = stmt.get(id);
-  return user ? (user as unknown as UserRecord) : null;
+  `).get(id) as unknown as SupabaseUserRow | undefined;
+  return row ? mapUserRow(row) : null;
 }
 
 export async function getUserByEmail(email: string): Promise<UserRecord | null> {
@@ -89,24 +124,23 @@ export async function getUserByEmail(email: string): Promise<UserRecord | null> 
   if (supabase) {
     const { data, error } = await supabase
       .from('users')
-      .select('id, name, email, role, avatar_initials, status, password_hash, created_at')
+      .select(USER_SELECT_COLUMNS)
       .eq('email', cleanEmail)
       .maybeSingle();
 
     if (error) {
       throw new Error(`Supabase getUserByEmail: ${error.message}`);
     }
-    return data ? mapSupabaseUser(data as SupabaseUserRow) : null;
+    return data ? mapUserRow(data as SupabaseUserRow) : null;
   }
 
   const db = getDatabase();
-  const stmt = db.prepare(`
-    SELECT id, name, email, role, avatar_initials as avatarInitials, status, password_hash as passwordHash, created_at as createdAt
+  const row = db.prepare(`
+    SELECT ${USER_SELECT_COLUMNS}
     FROM users
     WHERE LOWER(email) = LOWER(?)
-  `);
-  const user = stmt.get(cleanEmail);
-  return user ? (user as unknown as UserRecord) : null;
+  `).get(cleanEmail) as unknown as SupabaseUserRow | undefined;
+  return row ? mapUserRow(row) : null;
 }
 
 export async function createDbUser(data: {
@@ -115,6 +149,10 @@ export async function createDbUser(data: {
   role: UserRole;
   password: string;
   status?: 'ativo' | 'inativo';
+  accessAllCompanies?: boolean;
+  allowedCompanyIds?: string[];
+  accessAllContractTypes?: boolean;
+  allowedContractTypes?: ContractType[];
 }): Promise<{ success: boolean; user?: User; error?: string }> {
   const cleanEmail = data.email.trim().toLowerCase();
 
@@ -137,6 +175,14 @@ export async function createDbUser(data: {
   const status = data.status || 'ativo';
   const now = new Date().toISOString();
 
+  const isAdmin = data.role === 'Administrador' || cleanEmail === 'admin@collab.com.br';
+  const accessAllCompanies = isAdmin ? true : data.accessAllCompanies !== false;
+  const allowedCompanyIds = accessAllCompanies ? [] : Array.from(new Set(data.allowedCompanyIds || []));
+  const accessAllContractTypes = isAdmin ? true : data.accessAllContractTypes !== false;
+  const allowedContractTypes = accessAllContractTypes
+    ? []
+    : (Array.from(new Set(data.allowedContractTypes || [])) as ContractType[]);
+
   const supabase = getSupabaseAdmin();
   if (supabase) {
     const { error } = await supabase.from('users').insert({
@@ -147,6 +193,10 @@ export async function createDbUser(data: {
       avatar_initials: avatarInitials,
       status,
       password_hash: cleanPassword,
+      access_all_companies: accessAllCompanies,
+      allowed_company_ids: allowedCompanyIds,
+      access_all_contract_types: accessAllContractTypes,
+      allowed_contract_types: allowedContractTypes,
       created_at: now,
       updated_at: now
     });
@@ -164,6 +214,10 @@ export async function createDbUser(data: {
         role: data.role,
         avatarInitials,
         status,
+        accessAllCompanies,
+        allowedCompanyIds,
+        accessAllContractTypes,
+        allowedContractTypes,
         createdAt: now.split('T')[0] || now
       }
     };
@@ -171,12 +225,30 @@ export async function createDbUser(data: {
 
   const db = getDatabase();
   const stmt = db.prepare(`
-    INSERT INTO users (id, name, email, role, avatar_initials, status, password_hash, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO users (
+      id, name, email, role, avatar_initials, status, password_hash,
+      access_all_companies, allowed_company_ids, access_all_contract_types, allowed_contract_types,
+      created_at, updated_at
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   try {
-    stmt.run(id, data.name.trim(), cleanEmail, data.role, avatarInitials, status, cleanPassword, now, now);
+    stmt.run(
+      id,
+      data.name.trim(),
+      cleanEmail,
+      data.role,
+      avatarInitials,
+      status,
+      cleanPassword,
+      accessAllCompanies ? 1 : 0,
+      JSON.stringify(allowedCompanyIds),
+      accessAllContractTypes ? 1 : 0,
+      JSON.stringify(allowedContractTypes),
+      now,
+      now
+    );
 
     return {
       success: true,
@@ -187,6 +259,10 @@ export async function createDbUser(data: {
         role: data.role,
         avatarInitials,
         status,
+        accessAllCompanies,
+        allowedCompanyIds,
+        accessAllContractTypes,
+        allowedContractTypes,
         createdAt: now.split('T')[0] || now
       }
     };
@@ -204,6 +280,10 @@ export async function updateDbUser(
     role: UserRole;
     password?: string;
     status?: 'ativo' | 'inativo';
+    accessAllCompanies?: boolean;
+    allowedCompanyIds?: string[];
+    accessAllContractTypes?: boolean;
+    allowedContractTypes?: ContractType[];
   }
 ): Promise<{ success: boolean; user?: User; error?: string }> {
   const existing = await getUserById(userId);
@@ -222,6 +302,24 @@ export async function updateDbUser(
   const newPassword = data.password && data.password.trim().length > 0 ? data.password.trim() : existing.passwordHash;
   const now = new Date().toISOString();
 
+  const isAdmin = data.role === 'Administrador' || cleanEmail === 'admin@collab.com.br';
+  const accessAllCompanies = isAdmin
+    ? true
+    : data.accessAllCompanies !== undefined
+      ? data.accessAllCompanies
+      : existing.accessAllCompanies;
+  const allowedCompanyIds = accessAllCompanies
+    ? []
+    : Array.from(new Set(data.allowedCompanyIds ?? existing.allowedCompanyIds ?? []));
+  const accessAllContractTypes = isAdmin
+    ? true
+    : data.accessAllContractTypes !== undefined
+      ? data.accessAllContractTypes
+      : existing.accessAllContractTypes;
+  const allowedContractTypes = accessAllContractTypes
+    ? []
+    : (Array.from(new Set(data.allowedContractTypes ?? existing.allowedContractTypes ?? [])) as ContractType[]);
+
   const supabase = getSupabaseAdmin();
   if (supabase) {
     const { error } = await supabase
@@ -233,6 +331,10 @@ export async function updateDbUser(
         avatar_initials: avatarInitials,
         status,
         password_hash: newPassword,
+        access_all_companies: accessAllCompanies,
+        allowed_company_ids: allowedCompanyIds,
+        access_all_contract_types: accessAllContractTypes,
+        allowed_contract_types: allowedContractTypes,
         updated_at: now
       })
       .eq('id', userId);
@@ -250,6 +352,10 @@ export async function updateDbUser(
         role: data.role,
         avatarInitials,
         status,
+        accessAllCompanies,
+        allowedCompanyIds,
+        accessAllContractTypes,
+        allowedContractTypes,
         createdAt: existing.createdAt
       }
     };
@@ -258,12 +364,27 @@ export async function updateDbUser(
   const db = getDatabase();
   const stmt = db.prepare(`
     UPDATE users 
-    SET name = ?, email = ?, role = ?, avatar_initials = ?, status = ?, password_hash = ?, updated_at = ?
+    SET name = ?, email = ?, role = ?, avatar_initials = ?, status = ?, password_hash = ?,
+        access_all_companies = ?, allowed_company_ids = ?, access_all_contract_types = ?, allowed_contract_types = ?,
+        updated_at = ?
     WHERE id = ?
   `);
 
   try {
-    stmt.run(data.name.trim(), cleanEmail, data.role, avatarInitials, status, newPassword, now, userId);
+    stmt.run(
+      data.name.trim(),
+      cleanEmail,
+      data.role,
+      avatarInitials,
+      status,
+      newPassword,
+      accessAllCompanies ? 1 : 0,
+      JSON.stringify(allowedCompanyIds),
+      accessAllContractTypes ? 1 : 0,
+      JSON.stringify(allowedContractTypes),
+      now,
+      userId
+    );
 
     return {
       success: true,
@@ -274,6 +395,10 @@ export async function updateDbUser(
         role: data.role,
         avatarInitials,
         status,
+        accessAllCompanies,
+        allowedCompanyIds,
+        accessAllContractTypes,
+        allowedContractTypes,
         createdAt: existing.createdAt
       }
     };

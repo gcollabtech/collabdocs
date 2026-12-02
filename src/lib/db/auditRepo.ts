@@ -7,7 +7,7 @@ export interface AuditLogEntry {
   userName?: string | null;
   userEmail?: string | null;
   acao: string;
-  entidade: 'contracts' | 'users' | 'documents' | 'auth';
+  entidade: 'contracts' | 'users' | 'documents' | 'auth' | 'companies';
   entidadeId?: string | null;
   detalhes?: Record<string, unknown> | null;
   createdAt: string;
@@ -18,7 +18,7 @@ export async function logAudit(entry: {
   userName?: string | null;
   userEmail?: string | null;
   acao: string;
-  entidade: 'contracts' | 'users' | 'documents' | 'auth';
+  entidade: 'contracts' | 'users' | 'documents' | 'auth' | 'companies';
   entidadeId?: string | null;
   detalhes?: Record<string, unknown> | null;
 }): Promise<void> {
