@@ -46,6 +46,7 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
 
   // Notification states
   const [alertMessage, setAlertMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [dbConfigError, setDbConfigError] = useState<string | null>(null);
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setAlertMessage({ type, text });
@@ -57,17 +58,22 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
   // Carregar usuários diretamente do banco de dados (/api/users)
   const loadUsers = useCallback(async () => {
     setIsLoading(true);
+    setDbConfigError(null);
     try {
       const res = await fetch('/api/users', { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data.success && Array.isArray(data.users)) {
         setUsers(data.users);
       } else {
-        showToast('error', data.error || 'Erro ao carregar usuários do banco de dados.');
+        const msg = data.error || 'Erro ao carregar usuários do banco de dados.';
+        setDbConfigError(msg);
+        showToast('error', msg);
       }
     } catch (err) {
       console.error('Erro ao buscar usuários no banco:', err);
-      showToast('error', 'Falha de conexão ao buscar usuários no banco de dados.');
+      const msg = 'Falha de conexão ao buscar usuários no banco de dados.';
+      setDbConfigError(msg);
+      showToast('error', msg);
     } finally {
       setIsLoading(false);
     }
@@ -251,6 +257,23 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Persistent DB Configuration / Connection Alert */}
+      {dbConfigError && (
+        <div
+          className={`flex items-start gap-3 p-4 rounded-xl border ${
+            isDark
+              ? 'bg-rose-950/70 border-rose-500/50 text-rose-200'
+              : 'bg-rose-50 border-rose-300 text-rose-900'
+          }`}
+        >
+          <AlertTriangle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+          <div className="space-y-1 text-xs">
+            <p className="font-bold">Conexão com o banco de dados indisponível</p>
+            <p className="opacity-90 leading-relaxed">{dbConfigError}</p>
+          </div>
+        </div>
+      )}
+
       {/* Toast Notification */}
       {alertMessage && (
         <div 

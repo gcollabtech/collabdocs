@@ -7,6 +7,7 @@ function getSupabaseServerKey(): string | null {
   const secretKey =
     process.env.SUPABASE_SECRET_KEY?.trim() ||
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_KEY?.trim() ||
     '';
 
   if (
@@ -31,6 +32,21 @@ export function getSupabaseUrl(): string | null {
   return url;
 }
 
+export function isServerlessProduction(): boolean {
+  return Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+}
+
+export function getMissingSupabaseVars(): string[] {
+  const missing: string[] = [];
+  if (!getSupabaseUrl()) {
+    missing.push('NEXT_PUBLIC_SUPABASE_URL');
+  }
+  if (!getSupabaseServerKey()) {
+    missing.push('SUPABASE_SECRET_KEY (ou SUPABASE_SERVICE_ROLE_KEY)');
+  }
+  return missing;
+}
+
 export function isSupabaseConfigured(): boolean {
   return Boolean(getSupabaseUrl() && getSupabaseServerKey());
 }
@@ -40,6 +56,12 @@ export function getSupabaseAdmin(): SupabaseClient | null {
   const key = getSupabaseServerKey();
 
   if (!url || !key) {
+    if (isServerlessProduction()) {
+      const missing = getMissingSupabaseVars().join(', ');
+      throw new Error(
+        `Supabase não configurado neste ambiente (Vercel). Adicione nas Environment Variables da Vercel e faça Redeploy: ${missing}`
+      );
+    }
     return null;
   }
 

@@ -127,7 +127,8 @@ export async function createDbUser(data: {
     return { success: false, error: 'O nome completo é obrigatório.' };
   }
 
-  if (!data.password || data.password.length < 4) {
+  const cleanPassword = data.password ? data.password.trim() : '';
+  if (!cleanPassword || cleanPassword.length < 4) {
     return { success: false, error: 'A senha deve conter no mínimo 4 caracteres.' };
   }
 
@@ -145,7 +146,7 @@ export async function createDbUser(data: {
       role: data.role,
       avatar_initials: avatarInitials,
       status,
-      password_hash: data.password,
+      password_hash: cleanPassword,
       created_at: now,
       updated_at: now
     });
@@ -175,7 +176,7 @@ export async function createDbUser(data: {
   `);
 
   try {
-    stmt.run(id, data.name.trim(), cleanEmail, data.role, avatarInitials, status, data.password, now, now);
+    stmt.run(id, data.name.trim(), cleanEmail, data.role, avatarInitials, status, cleanPassword, now, now);
 
     return {
       success: true,

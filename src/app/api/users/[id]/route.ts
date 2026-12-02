@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { updateDbUser, deleteDbUser, getUserById } from '@/lib/db/userRepo';
 import { logAudit } from '@/lib/db/auditRepo';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  Pragma: 'no-cache',
+  Expires: '0'
+};
+
 export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -19,7 +25,7 @@ export async function PUT(
     });
 
     if (!result.success) {
-      return NextResponse.json(result, { status: 400 });
+      return NextResponse.json(result, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     await logAudit({
@@ -31,10 +37,10 @@ export async function PUT(
       detalhes: { role: body.role, status: body.status }
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao atualizar usuário';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: message }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -50,7 +56,7 @@ export async function DELETE(
     const result = await deleteDbUser(id, currentLoggedUserId);
 
     if (!result.success) {
-      return NextResponse.json(result, { status: 400 });
+      return NextResponse.json(result, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     await logAudit({
@@ -61,9 +67,9 @@ export async function DELETE(
       entidadeId: id
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, { headers: NO_STORE_HEADERS });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao excluir usuário';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: message }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

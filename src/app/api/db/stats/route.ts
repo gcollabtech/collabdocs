@@ -1,14 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/db';
-import { getSupabaseAdmin, getSupabaseUrl } from '@/lib/supabase/server';
+import {
+  getMissingSupabaseVars,
+  getSupabaseAdmin,
+  getSupabaseUrl,
+  isServerlessProduction,
+  isSupabaseConfigured
+} from '@/lib/supabase/server';
 import path from 'node:path';
 import fs from 'node:fs';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  Pragma: 'no-cache',
+  Expires: '0'
+};
 
 export async function GET(req: NextRequest) {
   // Garante avaliação dinâmica em cada requisição
   void req.headers.get('host');
 
   try {
+    if (isServerlessProduction() && !isSupabaseConfigured()) {
+      const missingVars = getMissingSupabaseVars();
+      return NextResponse.json(
+        {
+          success: false,
+          provider: 'unconfigured',
+          engine: `Supabase não configurado na Vercel (faltam: ${missingVars.join(', ')})`,
+          missingVars,
+          error: `Variáveis do Supabase ausentes na Vercel: ${missingVars.join(', ')}. Configure em Settings → Environment Variables e clique em Redeploy.`
+        },
+        { status: 200, headers: NO_STORE_HEADERS }
+      );
+    }
+
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const [usersRes, contractsRes, partiesRes, signersRes, docsRes, logsRes] = await Promise.all([
@@ -20,20 +46,35 @@ export async function GET(req: NextRequest) {
         supabase.from('audit_logs').select('*', { count: 'exact', head: true })
       ]);
 
-      return NextResponse.json({
-        success: true,
-        provider: 'supabase',
-        engine: 'Supabase PostgreSQL 17',
-        projectUrl: getSupabaseUrl(),
-        counts: {
-          users: usersRes.count ?? 0,
-          contracts: contractsRes.count ?? 0,
-          contractParties: partiesRes.count ?? 0,
-          contractSigners: signersRes.count ?? 0,
-          documents: docsRes.count ?? 0,
-          auditLogs: logsRes.count ?? 0
-        }
-      });
+      const firstError =
+        usersRes.error ||
+        contractsRes.error ||
+        partiesRes.error ||
+        signersRes.error ||
+        docsRes.error ||
+        logsRes.error;
+
+      if (firstError) {
+        throw new Error(`Erro ao consultar Supabase: ${firstError.message}`);
+      }
+
+      return NextResponse.json(
+        {
+          success: true,
+          provider: 'supabase',
+          engine: 'Supabase PostgreSQL 17',
+          projectUrl: getSupabaseUrl(),
+          counts: {
+            users: usersRes.count ?? 0,
+            contracts: contractsRes.count ?? 0,
+            contractParties: partiesRes.count ?? 0,
+            contractSigners: signersRes.count ?? 0,
+            documents: docsRes.count ?? 0,
+            auditLogs: logsRes.count ?? 0
+          }
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     const db = getDatabase();
@@ -52,23 +93,29 @@ export async function GET(req: NextRequest) {
     const totalDocs = (db.prepare('SELECT COUNT(*) as c FROM contract_documents').get() as { c: number }).c;
     const totalLogs = (db.prepare('SELECT COUNT(*) as c FROM audit_logs').get() as { c: number }).c;
 
-    return NextResponse.json({
-      success: true,
-      provider: 'sqlite',
-      engine: 'SQLite 3 (Fallback local — adicione SUPABASE_SECRET_KEY em .env.local)',
-      databaseFile: 'data/collabdocs.db',
-      fileSizeKb,
-      counts: {
-        users: totalUsers,
-        contracts: totalContracts,
-        contractParties: totalParties,
-        contractSigners: totalSigners,
-        documents: totalDocs,
-        auditLogs: totalLogs
-      }
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        provider: 'sqlite',
+        engine: 'SQLite 3 (Fallback local — adicione SUPABASE_SECRET_KEY em .env.local)',
+        databaseFile: 'data/collabdocs.db',
+        fileSizeKb,
+        counts: {
+          users: totalUsers,
+          contracts: totalContracts,
+          contractParties: totalParties,
+          contractSigners: totalSigners,
+          documents: totalDocs,
+          auditLogs: totalLogs
+        }
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao obter estatísticas do banco';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, provider: 'error', error: message },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

@@ -40,7 +40,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const meta = NAV_TITLES[currentNav] || NAV_TITLES.dashboard;
   const [todayFormatted, setTodayFormatted] = React.useState<string>('Novembro de 2026');
   const [dbInfo, setDbInfo] = React.useState<{ provider: string; engine: string }>({
-    provider: 'supabase',
+    provider: 'checking',
     engine: 'Verificando conexão...'
   });
 
@@ -57,18 +57,28 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       // ignore
     }
 
-    fetch('/api/db/stats')
+    fetch('/api/db/stats', { cache: 'no-store' })
       .then(res => res.json())
       .then(data => {
-        if (data?.success) {
+        if (data?.provider === 'unconfigured' || data?.provider === 'error') {
+          setDbInfo({
+            provider: data.provider,
+            engine: data.error || data.engine || 'Supabase não configurado na Vercel'
+          });
+        } else if (data?.success) {
           setDbInfo({
             provider: data.provider || 'sqlite',
             engine: data.engine || 'Banco de dados ativo'
           });
+        } else {
+          setDbInfo({
+            provider: 'error',
+            engine: data?.error || 'Falha na conexão com o banco de dados'
+          });
         }
       })
       .catch(() => {
-        setDbInfo({ provider: 'sqlite', engine: 'SQLite local' });
+        setDbInfo({ provider: 'error', engine: 'Falha ao consultar status do banco de dados' });
       });
   }, []);
 
@@ -117,18 +127,44 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         <div 
           title={dbInfo.engine}
           className={`hidden md:flex items-center gap-2 text-[11px] font-bold px-3 py-2 rounded-xl border transition-colors ${
-            isDark 
-              ? 'text-slate-300 bg-[#12141D] border-white/[0.06]' 
-              : 'text-slate-700 bg-slate-50 border-slate-200'
+            dbInfo.provider === 'unconfigured' || dbInfo.provider === 'error'
+              ? isDark
+                ? 'text-rose-200 bg-rose-950/60 border-rose-500/40'
+                : 'text-rose-800 bg-rose-50 border-rose-300'
+              : isDark 
+                ? 'text-slate-300 bg-[#12141D] border-white/[0.06]' 
+                : 'text-slate-700 bg-slate-50 border-slate-200'
           }`}
         >
-          <Database className="w-3.5 h-3.5 text-[#FE5301]" />
-          <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>BD:</span>
-          <span className={`flex items-center gap-1.5 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+          <Database className={`w-3.5 h-3.5 ${
+            dbInfo.provider === 'unconfigured' || dbInfo.provider === 'error' ? 'text-rose-500' : 'text-[#FE5301]'
+          }`} />
+          <span className={
+            dbInfo.provider === 'unconfigured' || dbInfo.provider === 'error'
+              ? isDark ? 'text-rose-300' : 'text-rose-700'
+              : isDark ? 'text-slate-400' : 'text-slate-500'
+          }>BD:</span>
+          <span className={`flex items-center gap-1.5 ${
+            dbInfo.provider === 'unconfigured' || dbInfo.provider === 'error'
+              ? isDark ? 'text-rose-100' : 'text-rose-900'
+              : isDark ? 'text-white' : 'text-slate-900'
+          }`}>
             <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${
-              dbInfo.provider === 'supabase' ? 'bg-emerald-500' : 'bg-amber-400'
+              dbInfo.provider === 'supabase'
+                ? 'bg-emerald-500'
+                : dbInfo.provider === 'unconfigured' || dbInfo.provider === 'error'
+                  ? 'bg-rose-500'
+                  : 'bg-amber-400'
             }`} />
-            {dbInfo.provider === 'supabase' ? 'Supabase' : 'SQLite'}
+            {dbInfo.provider === 'supabase'
+              ? 'Supabase'
+              : dbInfo.provider === 'unconfigured'
+                ? 'Sem Supabase'
+                : dbInfo.provider === 'error'
+                  ? 'Erro BD'
+                  : dbInfo.provider === 'checking'
+                    ? 'Conectando...'
+                    : 'SQLite'}
           </span>
         </div>
 

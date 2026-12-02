@@ -1,5 +1,5 @@
 import { getDatabase } from './index';
-import { getSupabaseAdmin } from '@/lib/supabase/server';
+import { getSupabaseAdmin, isSupabaseConfigured, isServerlessProduction } from '@/lib/supabase/server';
 
 export interface AuditLogEntry {
   id: string;
@@ -26,6 +26,9 @@ export async function logAudit(entry: {
   const now = new Date().toISOString();
 
   try {
+    if (isServerlessProduction() && !isSupabaseConfigured()) {
+      return;
+    }
     const supabase = getSupabaseAdmin();
     if (supabase) {
       const { error } = await supabase.from('audit_logs').insert({
