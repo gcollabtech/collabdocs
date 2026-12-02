@@ -3,12 +3,15 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 let supabaseAdminInstance: SupabaseClient | null = null;
 let cachedKeySignature: string | null = null;
 
+function sanitizeEnvValue(value?: string): string {
+  return (value || '').trim().replace(/^['"]|['"]$/g, '').trim();
+}
+
 function getSupabaseServerKey(): string | null {
   const secretKey =
-    process.env.SUPABASE_SECRET_KEY?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.SUPABASE_SERVICE_KEY?.trim() ||
-    '';
+    sanitizeEnvValue(process.env.SUPABASE_SECRET_KEY) ||
+    sanitizeEnvValue(process.env.SUPABASE_SERVICE_ROLE_KEY) ||
+    sanitizeEnvValue(process.env.SUPABASE_SERVICE_KEY);
 
   if (
     !secretKey ||
@@ -23,9 +26,8 @@ function getSupabaseServerKey(): string | null {
 
 export function getSupabaseUrl(): string | null {
   const url =
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ||
-    process.env.SUPABASE_URL?.trim() ||
-    '';
+    sanitizeEnvValue(process.env.NEXT_PUBLIC_SUPABASE_URL) ||
+    sanitizeEnvValue(process.env.SUPABASE_URL);
   if (!url || url.includes('seu-projeto')) {
     return null;
   }

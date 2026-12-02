@@ -27,9 +27,10 @@ export async function GET(req: NextRequest) {
         {
           success: false,
           provider: 'unconfigured',
+          vercelEnv: process.env.VERCEL_ENV || null,
           engine: `Supabase não configurado na Vercel (faltam: ${missingVars.join(', ')})`,
           missingVars,
-          error: `Variáveis do Supabase ausentes na Vercel: ${missingVars.join(', ')}. Configure em Settings → Environment Variables e clique em Redeploy.`
+          error: `Variáveis do Supabase ausentes na Vercel: ${missingVars.join(', ')}. Configure em Settings → Environment Variables (marcando Production) e faça Redeploy.`
         },
         { status: 200, headers: NO_STORE_HEADERS }
       );
