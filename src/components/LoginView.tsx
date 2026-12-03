@@ -154,7 +154,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             </div>
 
             {/* Lembrar de mim */}
-            <div className="flex items-center justify-between text-xs pt-1">
+            <div className="flex items-center text-xs pt-1">
               <label className={`flex items-center gap-2 cursor-pointer ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
                 <input
                   type="checkbox"
@@ -164,9 +164,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
                 />
                 <span>Lembrar meu acesso</span>
               </label>
-              <span className="text-[#FE5301] text-[11px] font-semibold hover:underline cursor-pointer">
-                Suporte de acesso
-              </span>
             </div>
 
             {/* Botão Entrar */}
