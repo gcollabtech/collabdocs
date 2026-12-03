@@ -26,6 +26,7 @@ import {
 import { INITIAL_CONTRACTS } from '@/lib/mockData';
 import { Sidebar, NavItemKey } from '@/components/Sidebar';
 import { TopHeader } from '@/components/TopHeader';
+import { MobileBottomNav } from '@/components/MobileBottomNav';
 import { DashboardView } from '@/components/DashboardView';
 import { ContractsTableView } from '@/components/ContractsTableView';
 import { ContractUploadModal } from '@/components/ContractUploadModal';
@@ -45,6 +46,7 @@ export default function Home() {
   const [selectedCompanyFilter, setSelectedCompanyFilter] = useState<string>('all');
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const loadCompanies = useCallback(async () => {
     setIsLoadingCompanies(true);
@@ -234,7 +236,7 @@ export default function Home() {
     <div className={`min-h-screen flex selection:bg-[#FE5301] selection:text-white transition-colors duration-150 ${
       isDark ? 'bg-[#08090C] text-slate-100' : 'bg-[#F4F6F9] text-slate-800'
     }`}>
-      {/* 1. PAINEL / MENU LATERAL À ESQUERDA */}
+      {/* 1. PAINEL / MENU LATERAL À ESQUERDA (Fixo no Desktop / Drawer no Mobile) */}
       <Sidebar
         currentNav={currentNav}
         onSelectNav={(key) => {
@@ -251,22 +253,25 @@ export default function Home() {
         expiredCount={expiredCount}
         currentUser={session.user}
         onLogout={handleLogout}
+        isMobileOpen={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
       />
 
       {/* 2. ÁREA FUNCIONAL / CONTEÚDO À DIREITA */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header do Portal */}
         <TopHeader
           currentNav={currentNav}
           onOpenUpload={() => setIsUploadModalOpen(true)}
           onSelectNav={(nav) => setCurrentNav(nav)}
+          onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
           urgentAlertsCount={urgentAlertsCount}
           currentUser={session.user}
           onLogout={handleLogout}
         />
 
         {/* Conteúdo Dinâmico */}
-        <main className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 space-y-5 sm:space-y-6">
           {currentNav === 'empresas' ? (
             <CompaniesManagementView
               currentUser={session.user}
@@ -317,8 +322,8 @@ export default function Home() {
           )}
         </main>
 
-        {/* Rodapé Corporativo */}
-        <footer className={`border-t px-6 sm:px-8 py-4 text-xs flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0 transition-colors ${
+        {/* Rodapé Corporativo (Desktop) */}
+        <footer className={`hidden lg:flex border-t px-6 sm:px-8 py-4 text-xs flex-col sm:flex-row items-center justify-between gap-2 shrink-0 transition-colors ${
           isDark 
             ? 'border-white/[0.06] bg-[#0A0C12] text-slate-500' 
             : 'border-slate-200 bg-white text-slate-600'
@@ -333,6 +338,21 @@ export default function Home() {
           </div>
         </footer>
       </div>
+
+      {/* BARRA INFERIOR MOBILE (App-Like Navigation) */}
+      <MobileBottomNav
+        currentNav={currentNav}
+        onSelectNav={(key) => {
+          setCurrentNav(key);
+          if (key !== 'all') {
+            setSelectedCompanyFilter('all');
+          }
+        }}
+        onOpenUpload={() => setIsUploadModalOpen(true)}
+        onOpenMenu={() => setIsMobileMenuOpen(true)}
+        urgentAlertsCount={urgentAlertsCount}
+        canImport={userCanImport}
+      />
 
       {/* MODAL 1: Importação e Leitura Automática */}
       <ContractUploadModal

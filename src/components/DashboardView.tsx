@@ -51,34 +51,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Top Hero Banner */}
-      <div className={`rounded-3xl p-6 sm:p-9 border shadow-xl relative overflow-hidden transition-colors ${
+      <div className={`rounded-2xl sm:rounded-3xl p-5 sm:p-9 border shadow-xl relative overflow-hidden transition-colors ${
         isDark 
           ? 'bg-gradient-to-br from-[#161824] via-[#0E1018] to-[#08090C] text-white border-white/[0.08]' 
           : 'bg-gradient-to-br from-white via-orange-50/20 to-slate-50 text-slate-900 border-slate-200'
       }`}>
         <div className="absolute -right-20 -top-20 w-96 h-96 bg-[#FE5301]/10 rounded-full blur-3xl pointer-events-none"></div>
         <div className="relative z-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FE5301]/15 border border-[#FE5301]/30 text-[#FE5301] text-xs font-black mb-4 tracking-wide">
-            <ShieldAlert className="w-3.5 h-3.5" />
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FE5301]/15 border border-[#FE5301]/30 text-[#FE5301] text-[10px] sm:text-xs font-black mb-3 sm:mb-4 tracking-wide">
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
             <span>SISTEMA DE AUDITORIA &amp; VIGÊNCIA ATIVA</span>
           </div>
-          <h1 className={`text-2xl sm:text-4xl font-black tracking-tight leading-tight ${
+          <h1 className={`text-xl sm:text-4xl font-black tracking-tight leading-tight ${
             isDark ? 'text-white' : 'text-slate-900'
           }`}>
             Gestão Ativa de Contratos &amp; Radar de Conformidade
           </h1>
-          <p className={`mt-3 text-sm leading-relaxed max-w-2xl ${
+          <p className={`mt-2.5 sm:mt-3 text-xs sm:text-sm leading-relaxed max-w-2xl ${
             isDark ? 'text-slate-300' : 'text-slate-600'
           }`}>
             Monitoramento executivo de instrumentos de trabalho (CLT/PJ), locações comerciais e residenciais, contratos temporários e prestadores com extração automática de cláusulas essenciais e prevenção de passivos.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3.5">
+          <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row flex-wrap gap-2.5 sm:gap-3.5">
             {canImport && (
               <button
                 onClick={onOpenUpload}
-                className="inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-5 py-3 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-5 py-3 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
               >
                 <FileText className="w-4 h-4" />
                 <span>Importar &amp; Auditar Contrato</span>
@@ -86,7 +86,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
             <button
               onClick={() => onNavigateToContracts('urgentes')}
-              className={`inline-flex items-center gap-2 text-xs font-bold px-5 py-3 rounded-xl border transition ${
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 text-xs font-bold px-5 py-3 rounded-xl border transition ${
                 isDark 
                   ? 'bg-[#1C1F2B] hover:bg-[#252A38] text-slate-200 border-white/[0.08]' 
                   : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200 shadow-xs'
@@ -99,8 +99,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* KPI Cards Grid (2x2 no celular, 4 colunas no desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Total Contratos */}
         <div 
           onClick={() => onNavigateToContracts()}

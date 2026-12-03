@@ -312,11 +312,108 @@ export const CompaniesManagementView: React.FC<CompaniesManagementViewProps> = (
         </div>
       </div>
 
-      {/* Table */}
+      {/* Mobile Cards (< md) + Desktop Table (>= md) */}
       <div className={`border rounded-2xl overflow-hidden shadow-xl ${
         isDark ? 'bg-[#12141D] border-white/[0.08]' : 'bg-white border-slate-200'
       }`}>
-        <div className="overflow-x-auto">
+        <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.06]' : 'divide-slate-100'}`}>
+          {filteredCompanies.length === 0 ? (
+            <div className="py-12 px-4 text-center text-slate-400">
+              <Building2 className="w-10 h-10 text-[#FE5301] mx-auto mb-2 opacity-60" />
+              <p className={`text-sm font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                Nenhuma empresa ou filial cadastrada
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                Toque em &quot;Nova Empresa / Filial&quot; para cadastrar CNPJ, Razão Social e Endereço.
+              </p>
+            </div>
+          ) : (
+            filteredCompanies.map((comp) => {
+              const linkedCount = contractCountByCompany.get(comp.id) || 0;
+              return (
+                <div key={comp.id} className="p-4 space-y-3 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
+                          comp.tipoUnidade === 'matriz'
+                            ? 'bg-[#FE5301]/15 text-[#FE5301] border border-[#FE5301]/30'
+                            : 'bg-blue-500/15 text-blue-500 border border-blue-500/30'
+                        }`}>
+                          {comp.tipoUnidade === 'matriz' ? 'Matriz' : 'Filial'}
+                        </span>
+                        {comp.status === 'ativo' ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                            Ativa
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-500/15 text-slate-500 border border-slate-500/30">
+                            Inativa
+                          </span>
+                        )}
+                      </div>
+                      <div className={`font-extrabold text-sm leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        {comp.razaoSocial}
+                      </div>
+                      {comp.nomeFantasia && (
+                        <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          {comp.nomeFantasia}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className={`p-3 rounded-xl border space-y-1.5 ${
+                    isDark ? 'bg-[#0E1017] border-white/[0.06]' : 'bg-slate-50 border-slate-200/80'
+                  }`}>
+                    <div className={`font-mono font-bold text-xs ${isDark ? 'text-slate-100' : 'text-slate-900'}`}>
+                      CNPJ: {comp.cnpj}
+                    </div>
+                    <div className={`flex items-start gap-1.5 text-[11px] ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                      <MapPin className="w-3.5 h-3.5 text-[#FE5301] shrink-0 mt-0.5" />
+                      <span>{comp.endereco}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold ${
+                      isDark ? 'bg-white/[0.06] text-white' : 'bg-slate-100 text-slate-800'
+                    }`}>
+                      <FileText className="w-3.5 h-3.5 text-[#FE5301]" />
+                      {linkedCount} contrato(s)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleOpenEdit(comp)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-bold text-xs transition ${
+                          isDark
+                            ? 'bg-white/[0.04] text-slate-200 border-white/[0.08]'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-[#FE5301]" />
+                        Editar
+                      </button>
+                      <button
+                        onClick={() => handleDeleteCompany(comp)}
+                        className={`p-2 rounded-xl border transition ${
+                          isDark
+                            ? 'bg-white/[0.04] text-rose-400 border-white/[0.08]'
+                            : 'bg-rose-50 text-rose-600 border-rose-200'
+                        }`}
+                        title="Remover empresa/filial"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className={`border-b text-[10px] font-black tracking-wider uppercase ${

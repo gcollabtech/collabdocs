@@ -247,12 +247,12 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className={`w-full max-w-4xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[90vh] transition-colors ${
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
+      <div className={`w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[90vh] rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border overflow-hidden flex flex-col transition-colors ${
         isDark ? 'bg-[#12141C] text-slate-100 border-white/[0.1]' : 'bg-white text-slate-800 border-slate-200'
       }`}>
         {/* Header */}
-        <div className={`shrink-0 p-6 border-b flex items-center justify-between ${
+        <div className={`shrink-0 p-4 sm:p-6 pt-safe border-b flex items-center justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
         }`}>
           <div className="flex items-center gap-3">
@@ -279,10 +279,10 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 min-h-0 flex-1 overflow-y-auto space-y-6">
+        <div className="p-4 sm:p-6 min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-5 sm:space-y-6">
           {/* Method selector tabs */}
           {!extractedResult && (
-            <div className="flex border-b border-white/[0.08] gap-6 text-xs font-bold">
+            <div className="flex border-b border-white/[0.08] gap-4 sm:gap-6 text-xs font-bold overflow-x-auto whitespace-nowrap">
               <button
                 onClick={() => setActiveTab('upload')}
                 className={`pb-3 flex items-center gap-2 border-b-2 transition ${
@@ -788,7 +788,7 @@ export const ContractUploadModal: React.FC<ContractUploadModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className={`shrink-0 p-5 border-t flex items-center justify-between ${
+        <div className={`shrink-0 p-4 sm:p-5 pb-safe border-t flex items-center justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-200 bg-slate-50'
         }`}>
           <button

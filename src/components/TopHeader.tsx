@@ -4,13 +4,14 @@ import React from 'react';
 import { User } from '@/types/auth';
 import { canImportContracts } from '@/lib/accessControl';
 import { useTheme } from '@/contexts/ThemeContext';
-import { Bell, PlusCircle, Calendar, LogOut, Database, Sun, Moon } from 'lucide-react';
+import { Bell, PlusCircle, Calendar, LogOut, Database, Sun, Moon, Menu } from 'lucide-react';
 import { NavItemKey } from './Sidebar';
 
 interface TopHeaderProps {
   currentNav: NavItemKey;
   onOpenUpload: () => void;
   onSelectNav: (nav: NavItemKey) => void;
+  onOpenMobileMenu?: () => void;
   urgentAlertsCount: number;
   currentUser?: User | null;
   onLogout?: () => void;
@@ -34,6 +35,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   currentNav,
   onOpenUpload,
   onSelectNav,
+  onOpenMobileMenu,
   urgentAlertsCount,
   currentUser,
   onLogout
@@ -85,29 +87,45 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   }, []);
 
   return (
-    <header className={`sticky top-0 z-10 backdrop-blur-xl border-b px-6 lg:px-8 py-4 flex items-center justify-between transition-colors ${
+    <header className={`sticky top-0 z-20 backdrop-blur-xl border-b px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center justify-between gap-2 transition-colors ${
       isDark 
-        ? 'bg-[#08090C]/85 border-white/[0.06]' 
-        : 'bg-white/85 border-slate-200 shadow-xs'
+        ? 'bg-[#08090C]/90 border-white/[0.06]' 
+        : 'bg-white/90 border-slate-200 shadow-xs'
     }`}>
-      {/* Left: Breadcrumbs & Section Title */}
-      <div>
-        <div className={`flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider ${
-          isDark ? 'text-slate-400' : 'text-slate-500'
-        }`}>
-          <span className="text-[#FE5301]">COLLABDOCS</span>
-          <span>/</span>
-          <span className={`font-extrabold ${isDark ? 'text-white' : 'text-slate-800'}`}>{meta.title}</span>
+      {/* Left: Mobile Hamburger + Breadcrumbs & Section Title */}
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        {onOpenMobileMenu && (
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Abrir menu de navegação"
+            className={`lg:hidden p-2 rounded-xl border shrink-0 transition active:scale-95 ${
+              isDark
+                ? 'bg-[#12141D] border-white/[0.08] text-slate-200 hover:border-[#FE5301]/50'
+                : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-[#FE5301]/50'
+            }`}
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+        <div className="min-w-0">
+          <div className={`hidden sm:flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider ${
+            isDark ? 'text-slate-400' : 'text-slate-500'
+          }`}>
+            <span className="text-[#FE5301]">COLLABDOCS</span>
+            <span>/</span>
+            <span className={`font-extrabold truncate ${isDark ? 'text-white' : 'text-slate-800'}`}>{meta.title}</span>
+          </div>
+          <h1 className={`text-base sm:text-xl font-black tracking-tight sm:mt-0.5 truncate ${
+            isDark ? 'text-white' : 'text-slate-900'
+          }`}>
+            {meta.title}
+          </h1>
         </div>
-        <h1 className={`text-xl font-black tracking-tight mt-0.5 ${
-          isDark ? 'text-white' : 'text-slate-900'
-        }`}>
-          {meta.title}
-        </h1>
       </div>
 
       {/* Right: Actions, Date & Alerts */}
-      <div className="flex items-center gap-2.5 sm:gap-3.5">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {/* Theme Toggle Button */}
         <button
           onClick={toggleTheme}
@@ -198,11 +216,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </button>
 
-        {/* Action Button (Collab Orange) */}
+        {/* Action Button (Collab Orange) — Desktop & Tablet (no mobile fica na barra inferior) */}
         {canImportContracts(currentUser) && (
           <button
             onClick={onOpenUpload}
-            className="inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
+            className="hidden sm:inline-flex items-center gap-2 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-lg shadow-[#FE5301]/25 transition"
           >
             <PlusCircle className="w-4 h-4 text-white" strokeWidth={2.5} />
             <span>Importar</span>

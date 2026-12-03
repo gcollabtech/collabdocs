@@ -110,12 +110,12 @@ export const CompanyFormModal: React.FC<CompanyFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className={`w-full max-w-xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[92vh] transition-colors ${
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
+      <div className={`w-full max-w-xl h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border overflow-hidden flex flex-col transition-colors ${
         isDark ? 'bg-[#12141D] text-slate-100 border-white/[0.1]' : 'bg-white text-slate-800 border-slate-200'
       }`}>
         {/* Header */}
-        <div className={`shrink-0 p-6 border-b flex items-center justify-between ${
+        <div className={`shrink-0 p-4 sm:p-6 pt-safe border-b flex items-center justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
         }`}>
           <div className="flex items-center gap-3">

@@ -62,12 +62,12 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-      <div className={`w-full max-w-4xl rounded-3xl shadow-2xl border overflow-hidden flex flex-col max-h-[92vh] transition-colors ${
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
+      <div className={`w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-3xl shadow-2xl border-0 sm:border overflow-hidden flex flex-col transition-colors ${
         isDark ? 'bg-[#12141C] text-slate-100 border-white/[0.1]' : 'bg-white text-slate-800 border-slate-200'
       }`}>
         {/* Header (sempre fixo no topo do modal) */}
-        <div className={`shrink-0 p-6 border-b flex items-start justify-between ${
+        <div className={`shrink-0 p-4 sm:p-6 pt-safe border-b flex items-start justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-100 bg-slate-50'
         }`}>
           <div className="space-y-2 min-w-0 pr-4">
@@ -107,7 +107,7 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
         </div>
 
         {/* Navigation Tabs (sempre fixo abaixo do cabeçalho) */}
-        <div className={`shrink-0 flex border-b px-6 gap-6 text-xs font-bold overflow-x-auto ${
+        <div className={`shrink-0 flex border-b px-4 sm:px-6 gap-4 sm:gap-6 text-xs font-bold overflow-x-auto ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-200 bg-slate-50'
         }`}>
           <button
@@ -157,7 +157,7 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
         </div>
 
         {/* Tab Body (única área rolável) */}
-        <div className="p-6 min-h-0 flex-1 overflow-y-auto space-y-6 text-xs">
+        <div className="p-4 sm:p-6 min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-5 sm:space-y-6 text-xs">
           {/* 1. Geral & Prazos */}
           {activeTab === 'geral' && (
             <div className="space-y-5">
@@ -475,7 +475,46 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
                 </span>
               </div>
 
-              <div className={`overflow-x-auto rounded-2xl border ${
+              {/* Mobile Cards (< sm) */}
+              <div className="sm:hidden space-y-2.5">
+                {contract.assinantesETestemunhas.map((signer, idx) => (
+                  <div
+                    key={signer.id || idx}
+                    className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                      isDark ? 'bg-[#181B26] border-white/[0.08]' : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className={`font-bold text-xs ${isDark ? 'text-white' : 'text-black'}`}>
+                        {signer.nome}
+                      </div>
+                      <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                        signer.tipo === 'testemunha'
+                          ? isDark
+                            ? 'bg-[#FE5301]/20 text-[#FF7A33] border border-[#FE5301]/30'
+                            : 'bg-orange-100 text-[#D44200] border border-orange-300'
+                          : isDark
+                            ? 'bg-white/[0.1] text-white'
+                            : 'bg-slate-200 text-black'
+                      }`}>
+                        {signer.tipo === 'testemunha' ? 'Testemunha' : 'Legal'}
+                      </span>
+                    </div>
+                    <div className={`font-mono font-semibold text-xs ${isDark ? 'text-slate-100' : 'text-black'}`}>
+                      {signer.documento}
+                    </div>
+                    <div className="flex items-center justify-between pt-1 text-[11px]">
+                      <span className={isDark ? 'text-slate-300' : 'text-black'}>{signer.papel}</span>
+                      <span className={`inline-flex items-center gap-1 font-bold ${isDark ? 'text-[#4CC38A]' : 'text-emerald-700'}`}>
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Assinado
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table (>= sm) */}
+              <div className={`hidden sm:block overflow-x-auto rounded-2xl border ${
                 isDark ? 'border-white/[0.08] bg-[#12141C]' : 'border-slate-200 bg-white'
               }`}>
                 <table className="w-full text-left text-xs">
@@ -582,7 +621,7 @@ export const ContractDetailModal: React.FC<ContractDetailModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className={`shrink-0 p-5 border-t flex items-center justify-between ${
+        <div className={`shrink-0 p-4 sm:p-5 pb-safe border-t flex items-center justify-between ${
           isDark ? 'border-white/[0.08] bg-[#0E1017]' : 'border-slate-200 bg-slate-50'
         }`}>
           <div className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>

@@ -444,11 +444,121 @@ export const UsersManagementView: React.FC<UsersManagementViewProps> = ({
         </div>
       </div>
 
-      {/* 4. Tabela de Usuários */}
+      {/* 4. Lista de Usuários (Cards no Mobile / Tabela no Desktop) */}
       <div className={`border rounded-2xl overflow-hidden shadow-xl transition-colors ${
         isDark ? 'bg-[#12141D] border-white/[0.08]' : 'bg-white border-slate-200'
       }`}>
-        <div className="overflow-x-auto">
+        {/* Mobile Cards (< md) */}
+        <div className={`md:hidden divide-y ${isDark ? 'divide-white/[0.06]' : 'divide-slate-100'}`}>
+          {isLoading ? (
+            <div className="py-12 text-center text-slate-400">
+              <Loader2 className="w-7 h-7 text-[#FE5301] mx-auto mb-2 animate-spin" />
+              <p className="text-xs font-semibold">Carregando usuários do banco de dados...</p>
+            </div>
+          ) : filteredUsers.length === 0 ? (
+            <div className="py-12 px-4 text-center text-slate-400">
+              <Users className="w-10 h-10 text-slate-400 mx-auto mb-2 opacity-50" />
+              <p className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Nenhum usuário encontrado</p>
+              <p className="text-xs text-slate-400 mt-1">Verifique os filtros ou cadastre um novo usuário.</p>
+            </div>
+          ) : (
+            filteredUsers.map((user) => {
+              const isCurrent = user.id === currentUser?.id;
+              const isMainAdmin = user.email.toLowerCase() === 'admin@collab.com.br';
+              const accessSummary = getUserAccessSummary(user, companies);
+
+              return (
+                <div key={user.id} className="p-4 space-y-3 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#FE5301] to-[#FF7A33] border border-[#FE5301]/40 flex items-center justify-center text-white font-black text-xs shrink-0">
+                        {user.avatarInitials}
+                      </div>
+                      <div className="min-w-0">
+                        <div className={`font-bold text-sm flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          <span className="truncate">{user.name}</span>
+                          {isCurrent && (
+                            <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#FE5301]/20 text-[#FE5301] border border-[#FE5301]/40 shrink-0">
+                              Você
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-[11px] flex items-center gap-1.5 mt-0.5 truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <Mail className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{user.email}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {getRoleBadge(user.role)}
+                    {user.status === 'ativo' ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        Ativo
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-500/15 text-slate-500 border border-slate-500/30">
+                        Inativo
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={`p-3 rounded-xl border space-y-1.5 ${
+                    isDark ? 'bg-[#0E1017] border-white/[0.06]' : 'bg-slate-50 border-slate-200/80'
+                  }`}>
+                    <div className={`flex items-center gap-1.5 text-[11px] font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                      <Building2 className="w-3.5 h-3.5 text-[#FE5301] shrink-0" />
+                      <span>{accessSummary.companiesLabel}</span>
+                    </div>
+                    <div className={`flex items-center gap-1.5 text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                      <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>{accessSummary.typesLabel}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className={`text-[11px] flex items-center gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <Calendar className="w-3.5 h-3.5" />
+                      {user.createdAt}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleOpenEdit(user)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border font-bold text-xs transition ${
+                          isDark
+                            ? 'bg-white/[0.04] text-slate-200 border-white/[0.08]'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-[#FE5301]" />
+                        Editar
+                      </button>
+                      <button
+                        onClick={() => handleDelete(user)}
+                        disabled={isCurrent || isMainAdmin}
+                        className={`p-2 rounded-xl border transition ${
+                          isCurrent || isMainAdmin
+                            ? 'opacity-30 cursor-not-allowed border-transparent text-slate-400'
+                            : isDark
+                              ? 'bg-white/[0.04] text-rose-400 border-white/[0.08]'
+                              : 'bg-rose-50 text-rose-600 border-rose-200'
+                        }`}
+                        title="Excluir usuário"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className={`border-b text-[10px] font-black tracking-wider uppercase ${
