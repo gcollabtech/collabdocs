@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AuthSession } from '@/types/auth';
-import { loginUser } from '@/lib/authService';
+import { loginUser, loginWithGoogle } from '@/lib/authService';
 import { useTheme } from '@/contexts/ThemeContext';
 import { 
   Lock, 
@@ -29,6 +29,38 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const authError = params.get('authError');
+      if (authError) {
+        setError(authError);
+        params.delete('authError');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleGoogleLogin = async () => {
+    setError(null);
+    setIsGoogleLoading(true);
+    try {
+      const result = await loginWithGoogle();
+      if (!result.success) {
+        setError(result.error || 'Não foi possível iniciar o login com Google.');
+        setIsGoogleLoading(false);
+      }
+    } catch {
+      setError('Falha ao iniciar autenticação com o Google.');
+      setIsGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,7 +201,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
             {/* Botão Entrar */}
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || isGoogleLoading}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-[#FE5301] hover:bg-[#FF6A1A] active:scale-[0.98] disabled:opacity-70 text-white font-black text-xs rounded-xl shadow-lg shadow-[#FE5301]/25 transition mt-2"
             >
               {isLoading ? (
@@ -185,6 +217,58 @@ export const LoginView: React.FC<LoginViewProps> = ({ onLoginSuccess }) => {
               )}
             </button>
           </form>
+
+          {/* Divisor */}
+          <div className="relative flex items-center py-0.5">
+            <div className={`flex-1 border-t ${isDark ? 'border-white/[0.08]' : 'border-slate-200'}`} />
+            <span className={`px-3 text-[11px] font-semibold uppercase tracking-wider ${
+              isDark ? 'text-slate-500' : 'text-slate-400'
+            }`}>
+              ou
+            </span>
+            <div className={`flex-1 border-t ${isDark ? 'border-white/[0.08]' : 'border-slate-200'}`} />
+          </div>
+
+          {/* Botão Entrar com Google */}
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            disabled={isLoading || isGoogleLoading}
+            className={`w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border font-bold text-xs active:scale-[0.98] disabled:opacity-70 transition ${
+              isDark
+                ? 'bg-[#181B26] hover:bg-[#1F2331] border-white/[0.12] text-white'
+                : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
+            }`}
+          >
+            {isGoogleLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-[#FE5301]" />
+                <span>Redirecionando para o Google...</span>
+              </>
+            ) : (
+              <>
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span>Entrar com conta Google</span>
+              </>
+            )}
+          </button>
         </div>
 
         {/* Rodapé Seguro */}

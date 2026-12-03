@@ -1,4 +1,5 @@
 import { AuthSession, LoginCredentials, User } from '@/types/auth';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const SESSION_KEY = 'collabdocs_auth_session_v1';
 
@@ -42,6 +43,77 @@ export async function loginUser(
     return {
       success: false,
       error: 'Não foi possível conectar ao servidor de autenticação. Tente novamente.'
+    };
+  }
+}
+
+export async function loginWithGoogle(): Promise<{ success: boolean; error?: string }> {
+  if (typeof window === 'undefined') {
+    return { success: false, error: 'Login com Google disponível apenas no navegador.' };
+  }
+
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    return {
+      success: false,
+      error: 'Autenticação Google indisponível: verifique NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.'
+    };
+  }
+
+  try {
+    const redirectTo = `${window.location.origin}/auth/callback`;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: {
+          prompt: 'select_account'
+        }
+      }
+    });
+
+    if (error) {
+      return {
+        success: false,
+        error: error.message || 'Não foi possível iniciar a autenticação com o Google.'
+      };
+    }
+
+    return { success: true };
+  } catch (err) {
+    console.error('Erro ao iniciar login com Google:', err);
+    return {
+      success: false,
+      error: 'Falha ao conectar com o serviço de autenticação do Google.'
+    };
+  }
+}
+
+export async function completeGoogleLogin(
+  accessToken: string
+): Promise<{ success: boolean; session?: AuthSession; error?: string }> {
+  try {
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken })
+    });
+
+    const data = await res.json();
+    if (res.ok && data.success && data.session) {
+      saveSession(data.session);
+      return { success: true, session: data.session };
+    }
+
+    return {
+      success: false,
+      error: data.error || 'Não foi possível autorizar sua conta Google no portal.'
+    };
+  } catch (err) {
+    console.error('Erro ao validar login Google no servidor:', err);
+    return {
+      success: false,
+      error: 'Falha de comunicação ao validar sua conta Google.'
     };
   }
 }
@@ -90,6 +162,10 @@ export function clearSession(): void {
   if (typeof window === 'undefined') return;
   try {
     localStorage.removeItem(SESSION_KEY);
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      void supabase.auth.signOut().catch(() => {});
+    }
   } catch {
     // ignore
   }
