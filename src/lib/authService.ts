@@ -1,5 +1,5 @@
 import { AuthSession, LoginCredentials, User } from '@/types/auth';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { getSupabaseBrowserClient, getSupabaseBrowserClientAsync } from '@/lib/supabase/client';
 
 const SESSION_KEY = 'collabdocs_auth_session_v1';
 
@@ -52,11 +52,15 @@ export async function loginWithGoogle(): Promise<{ success: boolean; error?: str
     return { success: false, error: 'Login com Google disponível apenas no navegador.' };
   }
 
-  const supabase = getSupabaseBrowserClient();
+  const { client: supabase, missing } = await getSupabaseBrowserClientAsync();
   if (!supabase) {
+    const missingText =
+      missing.length > 0
+        ? missing.join(' e ')
+        : 'NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY';
     return {
       success: false,
-      error: 'Autenticação Google indisponível: verifique NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.'
+      error: `Autenticação Google indisponível na Vercel: adicione ${missingText} em Settings → Environment Variables (Production) e faça Redeploy.`
     };
   }
 

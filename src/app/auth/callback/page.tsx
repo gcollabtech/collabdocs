@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { getSupabaseBrowserClientAsync } from '@/lib/supabase/client';
 import { completeGoogleLogin } from '@/lib/authService';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Loader2, AlertCircle, ArrowLeft } from 'lucide-react';
@@ -17,10 +17,14 @@ export default function AuthCallbackPage() {
     let active = true;
 
     async function processGoogleCallback() {
-      const supabase = getSupabaseBrowserClient();
+      const { client: supabase, missing } = await getSupabaseBrowserClientAsync();
       if (!supabase) {
         if (active) {
-          setErrorMsg('Supabase não configurado neste ambiente. Verifique NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.');
+          const missingText =
+            missing.length > 0
+              ? missing.join(' e ')
+              : 'NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY';
+          setErrorMsg(`Supabase não configurado neste ambiente. Verifique na Vercel: ${missingText}.`);
         }
         return;
       }
